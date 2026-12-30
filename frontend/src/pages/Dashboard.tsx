@@ -614,9 +614,15 @@ export default function Dashboard() {
 
       {/* Memories strip */}
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-        <Link to="/app/memories" className="card card-hover group relative flex items-center justify-between gap-4 overflow-hidden p-5">
-          <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky/20 blur-3xl" />
-          <div className="relative">
+        <Link to="/app/memories" className="card card-hover group relative flex min-h-[156px] items-center justify-between gap-4 overflow-hidden p-5">
+          <img
+            src="https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExdW5lNDNhYnpyeWE4OHdqb3VqYmd0NzBwbDJucmZrbjFncXU1NGd3eCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/j9E6whHPamxa5KpDQt/giphy.gif"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 transition duration-700 group-hover:scale-[1.03] group-hover:opacity-65"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080c13]/95 via-[#080c13]/75 to-[#080c13]/25" />
+          <div className="relative z-10">
             <p className="section-title text-sky">World memories</p>
             <p className="mt-2 text-2xl font-bold text-ink-50"><Odometer value={memories.count} /> <span className="text-sm font-medium text-ink-400">places remembered</span></p>
             <p className="mt-1 text-xs text-ink-400">
@@ -624,7 +630,7 @@ export default function Dashboard() {
               Pin a place, a date and a story on your personal map.
             </p>
           </div>
-          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky/15 text-sky transition group-hover:scale-105">
+          <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-black/35 text-white backdrop-blur-sm transition group-hover:scale-105">
             <ArrowUpRight size={20} />
           </span>
         </Link>
