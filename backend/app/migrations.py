@@ -1,0 +1,144 @@
+"""Ordered, versioned database migrations.
+
+Each migration runs once and is recorded in `schema_migrations`.
+Migration 1 creates the full initial schema from the SQLAlchemy models;
+later migrations alter or seed data in place.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Callable
+
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from . import models  # noqa: F401  (registers all tables on Base.metadata)
+from .database import Base, engine
+
+EXERCISE_SEED: list[tuple[str, str, str, str]] = [
+    ("Bench Press", "Chest", "Barbell", "Flat barbell press for the chest, shoulders and triceps."),
+    ("Incline Dumbbell Press", "Chest", "Dumbbells", "Upper-chest press with dumbbells."),
+    ("Push-Up", "Chest", "Bodyweight", "Bodyweight pressing movement."),
+    ("Cable Fly", "Chest", "Cable", "Chest isolation with cables."),
+    ("Pull-Up", "Back", "Bodyweight", "Vertical pull for lats and upper back."),
+    ("Lat Pulldown", "Back", "Machine", "Vertical pull on the lat pulldown machine."),
+    ("Barbell Row", "Back", "Barbell", "Bent-over row for back thickness."),
+    ("Seated Cable Row", "Back", "Cable", "Horizontal row for the mid-back."),
+    ("Overhead Press", "Shoulders", "Barbell", "Standing strict press."),
+    ("Lateral Raise", "Shoulders", "Dumbbells", "Side raise for the lateral deltoid."),
+    ("Face Pull", "Shoulders", "Cable", "Rear-delt and upper-back pull."),
+    ("Bicep Curl", "Arms", "Dumbbells", "Elbow flexion for the biceps."),
+    ("Tricep Pushdown", "Arms", "Cable", "Elbow extension for the triceps."),
+    ("Hammer Curl", "Arms", "Dumbbells", "Neutral-grip curl."),
+    ("Squat", "Legs", "Barbell", "Back squat for quads, glutes and core."),
+    ("Deadlift", "Legs", "Barbell", "Hip hinge for the posterior chain."),
+    ("Romanian Deadlift", "Legs", "Barbell", "Stiff-leg hinge for hamstrings and glutes."),
+    ("Leg Press", "Legs", "Machine", "Seated leg press."),
+    ("Lunge", "Legs", "Dumbbells", "Single-leg lunge pattern."),
+    ("Leg Curl", "Legs", "Machine", "Knee flexion for the hamstrings."),
+    ("Calf Raise", "Legs", "Machine", "Plantar flexion for the calves."),
+    ("Plank", "Core", "Bodyweight", "Isometric anti-extension hold."),
+    ("Hanging Leg Raise", "Core", "Bodyweight", "Hanging knee or leg raise."),
+    ("Cable Crunch", "Core", "Cable", "Loaded spinal flexion."),
+    ("Russian Twist", "Core", "Bodyweight", "Rotational core movement."),
+    ("Running", "Cardio", "Outdoor", "Steady or interval running."),
+    ("Cycling", "Cardio", "Bike", "Outdoor or stationary cycling."),
+    ("Rowing", "Cardio", "Machine", "Rowing ergometer session."),
+    ("Jump Rope", "Cardio", "Rope", "Skipping for conditioning."),
+    ("Swimming", "Cardio", "Pool", "Swimming session."),
+    ("Burpee", "Full Body", "Bodyweight", "Full-body conditioning movement."),
+    ("Kettlebell Swing", "Full Body", "Kettlebell", "Ballistic hip hinge."),
+]
+
+
+def _m001_initial_schema(target: Engine) -> None:
+    Base.metadata.create_all(bind=target)
+
+
+def _m002_seed_exercises(target: Engine) -> None:
+    with target.begin() as conn:
+        count = conn.execute(text("SELECT COUNT(*) FROM exercises")).scalar() or 0
+        if count:
+            return
+        conn.execute(
+            text(
+                "INSERT INTO exercises (name, muscle_group, equipment, description, is_custom, created_at) "
+                "VALUES (:name, :muscle_group, :equipment, :description, 0, :created_at)"
+            ),
+            [
+                {
+                    "name": name,
+                    "muscle_group": group,
+                    "equipment": equipment,
+                    "description": description,
+                    "created_at": datetime.utcnow().isoformat(sep=" "),
+                }
+                for name, group, equipment, description in EXERCISE_SEED
+            ],
+        )
+
+
+def _m003_focus_studio_sessions(target: Engine) -> None:
+    """Extend focus_sessions for Focus Studio (types, status, task link, notes, tags)."""
+    with target.begin() as conn:
+        existing = {
+            row[1] for row in conn.execute(text("PRAGMA table_info(focus_sessions)")).fetchall()
+        }
+        additions = {
+            "session_type": "VARCHAR(20) NOT NULL DEFAULT 'focus'",
+            "status": "VARCHAR(20) NOT NULL DEFAULT 'completed'",
+            "task_id": "INTEGER REFERENCES tasks(id) ON DELETE SET NULL",
+            "subject": "VARCHAR(120) NOT NULL DEFAULT ''",
+            "notes": "TEXT NOT NULL DEFAULT ''",
+            "tags": "TEXT NOT NULL DEFAULT '[]'",
+        }
+        for column, ddl in additions.items():
+            if column not in existing:
+                conn.execute(text(f"ALTER TABLE focus_sessions ADD COLUMN {column} {ddl}"))
+        # Keep legacy rows accurate: breaks vs focus, and a three-state status.
+        conn.execute(text("UPDATE focus_sessions SET session_type = 'break' WHERE mode = 'break'"))
+        conn.execute(
+            text(
+                "UPDATE focus_sessions SET status = CASE WHEN completed THEN 'completed' "
+                "ELSE 'interrupted' END"
+            )
+        )
+
+
+MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
+    (1, "initial_schema", _m001_initial_schema),
+    (2, "seed_exercise_library", _m002_seed_exercises),
+    (3, "focus_studio_sessions", _m003_focus_studio_sessions),
+]
+
+
+def run_migrations(target: Engine | None = None) -> list[int]:
+    """Apply pending migrations and return the versions applied in this call."""
+    target = target or engine
+    with target.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                "version INTEGER PRIMARY KEY, name VARCHAR(120) NOT NULL, applied_at VARCHAR(40) NOT NULL)"
+            )
+        )
+        applied = {row[0] for row in conn.execute(text("SELECT version FROM schema_migrations"))}
+    newly: list[int] = []
+    for version, name, fn in MIGRATIONS:
+        if version in applied:
+            continue
+        fn(target)
+        with target.begin() as conn:
+            conn.execute(
+                text("INSERT INTO schema_migrations (version, name, applied_at) VALUES (:v, :n, :a)"),
+                {"v": version, "n": name, "a": datetime.utcnow().isoformat(sep=" ")},
+            )
+        newly.append(version)
+    return newly
+
+
+def current_version(target: Engine | None = None) -> int:
+    target = target or engine
+    with target.connect() as conn:
+        row = conn.execute(text("SELECT MAX(version) FROM schema_migrations")).scalar()
+        return int(row or 0)

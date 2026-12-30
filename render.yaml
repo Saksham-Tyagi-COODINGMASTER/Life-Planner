@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: lifetime-planner
+    runtime: docker
+    plan: starter          # paid: the free plan cannot keep your data
+    healthCheckPath: /api/health
+    envVars:
+      - key: LP_PASSWORD
+        sync: false        # Render asks you for this; it is never stored in GitHub
+    disk:
+      name: planner-data
+      mountPath: /data
+      sizeGB: 1

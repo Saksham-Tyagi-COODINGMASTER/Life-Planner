@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+backend/.venv/
+.pytest_cache/
+*.egg-info/
+
+# Local runtime data — never commit your personal planner data or media
+backend/data/
+data/
+*.db
+*.sqlite3
+
+# Environment files with secrets
+.env
+backend/.env
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Release archives
+*.zip
