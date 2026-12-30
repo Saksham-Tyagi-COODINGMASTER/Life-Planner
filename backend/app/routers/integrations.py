@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..cloud_auth import require_local_workspace
 from ..config import settings
 from ..database import get_db
 from ..services import (
@@ -19,7 +20,7 @@ from ..services import (
     youtube_oauth,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_local_workspace)])
 
 
 class CodeforcesSyncRequest(BaseModel):
