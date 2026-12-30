@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import utcnow
+from .cloud_auth import CloudUser, get_tenant_owner
+from sqlalchemy import select
 
 
 def _cast(column, raw: str) -> Any:
@@ -57,15 +59,44 @@ def build_crud_router(
     columns = model.__table__.columns
     allowed_filters = filterable if filterable is not None else [c.name for c in columns]
 
-    def _get_or_404(db: Session, item_id: int):
-        obj = db.get(model, item_id)
+    def _tenant_query(db: Session, owner: CloudUser | None):
+        query = db.query(model)
+        if hasattr(model, "owner_id"):
+            query = query.filter(model.owner_id == (owner.id if owner else None))
+        elif owner is not None:
+            if model.__name__ != "Exercise":
+                raise HTTPException(status_code=503, detail="This resource is not tenant-ready.")
+            query = query.filter(model.is_custom.is_(False))
+        return query
+
+    def _validate_parent_ownership(db: Session, data: dict, owner: CloudUser | None) -> None:
+        if owner is None:
+            return
+        for column in columns:
+            if column.name not in data or data[column.name] is None:
+                continue
+            for foreign_key in column.foreign_keys:
+                parent = foreign_key.column.table
+                if "owner_id" not in parent.c:
+                    continue
+                found = db.execute(
+                    select(parent.c.id).where(
+                        parent.c.id == data[column.name],
+                        parent.c.owner_id == owner.id,
+                    )
+                ).first()
+                if found is None:
+                    raise HTTPException(status_code=404, detail="Related record not found.")
+
+    def _get_or_404(db: Session, item_id: int, owner: CloudUser | None):
+        obj = _tenant_query(db, owner).filter(model.id == item_id).first()
         if obj is None:
             raise HTTPException(status_code=404, detail=f"{model.__name__} {item_id} not found")
         return obj
 
     @router.get("", response_model=list[out_schema])
-    def list_items(request: Request, db: Session = Depends(get_db)):
-        query = db.query(model)
+    def list_items(request: Request, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+        query = _tenant_query(db, owner)
         for key, raw in request.query_params.multi_items():
             if key not in allowed_filters or key not in columns:
                 continue
@@ -74,12 +105,17 @@ def build_crud_router(
         return query.order_by(*ordering).all()
 
     @router.get("/{item_id}", response_model=out_schema)
-    def get_item(item_id: int, db: Session = Depends(get_db)):
-        return _get_or_404(db, item_id)
+    def get_item(item_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+        return _get_or_404(db, item_id, owner)
 
     @router.post("", response_model=out_schema, status_code=status.HTTP_201_CREATED)
-    def create_item(payload: create_schema, db: Session = Depends(get_db)):  # type: ignore[valid-type]
+    def create_item(payload: create_schema, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):  # type: ignore[valid-type]
         data = payload.model_dump()
+        if owner is not None and not hasattr(model, "owner_id"):
+            raise HTTPException(status_code=403, detail="This resource is not writable in cloud mode.")
+        _validate_parent_ownership(db, data, owner)
+        if owner is not None:
+            data["owner_id"] = owner.id
         obj = model(**data)
         db.add(obj)
         try:
@@ -96,9 +132,10 @@ def build_crud_router(
         return obj
 
     @router.patch("/{item_id}", response_model=out_schema)
-    def update_item(item_id: int, payload: update_schema, db: Session = Depends(get_db)):  # type: ignore[valid-type]
-        obj = _get_or_404(db, item_id)
+    def update_item(item_id: int, payload: update_schema, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):  # type: ignore[valid-type]
+        obj = _get_or_404(db, item_id, owner)
         changes = payload.model_dump(exclude_unset=True)
+        _validate_parent_ownership(db, changes, owner)
         old_values = {column.name: getattr(obj, column.name) for column in columns}
         for key, value in changes.items():
             setattr(obj, key, value)
@@ -116,8 +153,8 @@ def build_crud_router(
         return obj
 
     @router.delete("/{item_id}", status_code=delete_status)
-    def delete_item(item_id: int, db: Session = Depends(get_db)):
-        obj = _get_or_404(db, item_id)
+    def delete_item(item_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+        obj = _get_or_404(db, item_id, owner)
         if pre_delete:
             pre_delete(db, obj)
         db.delete(obj)
