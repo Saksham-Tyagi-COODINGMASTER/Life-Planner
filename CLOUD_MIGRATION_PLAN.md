@@ -51,7 +51,7 @@
 - [x] Wire frontend email/password sign-up/sign-in, refresh, protected routes and bearer-token API calls; live Supabase auth testing remains pending.
 - [ ] Account-aware backup/import/export, per-account integration credentials, Vercel deployment and full end-to-end tests.
 
-The changes above are still a foundation, not a deployable multi-user release. The GitHub Actions backend regression suite has passed for the latest core/dashboard isolation changes; frontend typecheck has passed and its production build is running. No live PostgreSQL/Supabase project has been exercised. Backup/import/export and integration routes, private object storage, frontend email/password sessions, PostgreSQL compatibility and complete tenant-aware uniqueness constraints remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
+The changes above are still a foundation, not a deployable multi-user release. Frontend email/password session wiring and private Supabase Storage API integration are now present, with local-mode compatibility preserved. The latest fully verified CI run predates this private-storage batch; the new storage isolation tests and backend/frontend build must pass before this batch is considered verified. No live PostgreSQL or Supabase project has been exercised. Account-aware backup/import/export, per-account integrations, PostgreSQL compatibility, owner-aware uniqueness constraints and full end-to-end tests remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
 
 ## Migration phases
 
