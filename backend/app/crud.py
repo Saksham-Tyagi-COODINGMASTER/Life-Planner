@@ -133,6 +133,8 @@ def build_crud_router(
 
     @router.patch("/{item_id}", response_model=out_schema)
     def update_item(item_id: int, payload: update_schema, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):  # type: ignore[valid-type]
+        if owner is not None and not hasattr(model, "owner_id"):
+            raise HTTPException(status_code=403, detail="Shared catalogue entries are read-only.")
         obj = _get_or_404(db, item_id, owner)
         changes = payload.model_dump(exclude_unset=True)
         _validate_parent_ownership(db, changes, owner)
@@ -154,6 +156,8 @@ def build_crud_router(
 
     @router.delete("/{item_id}", status_code=delete_status)
     def delete_item(item_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+        if owner is not None and not hasattr(model, "owner_id"):
+            raise HTTPException(status_code=403, detail="Shared catalogue entries are read-only.")
         obj = _get_or_404(db, item_id, owner)
         if pre_delete:
             pre_delete(db, obj)
