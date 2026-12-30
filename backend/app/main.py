@@ -26,8 +26,9 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description=(
-        "Local, login-free personal life management API. The SQLite database on this computer is the "
-        "single source of truth for all planner data."
+        "Local-first personal life management API. Local deployments use SQLite. "
+        "Multi-account cloud mode remains disabled until account ownership is enforced "
+        "across every data route and media operation."
     ),
     lifespan=lifespan,
 )
@@ -37,7 +38,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 install_auth(app)
@@ -50,6 +51,7 @@ def health():
         "app": settings.app_name,
         "version": settings.app_version,
         "schema_version": current_version(),
+        "cloud_accounts_enabled": False,
     }
 
 
