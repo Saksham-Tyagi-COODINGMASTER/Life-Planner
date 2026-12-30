@@ -42,7 +42,7 @@
 - [ ] Full PostgreSQL compatibility audit and live PostgreSQL migration tests.
 - [x] Completed a tenancy surface audit in `docs/CLOUD_TENANCY_AUDIT.md`: inventoried all 32 ORM models, generic CRUD, core/media, dashboard, backup and integration boundaries; documented tenant-aware constraints and the safe migration sequence.\n- [x] Add nullable, indexed `owner_id` columns to 30 user-owned ORM models via migration 4; preserve existing local rows as ownerless and keep the shared exercise catalogue global.
 - [x] Add separate owner-keyed cloud profile/settings tables via migration 5 while preserving the legacy local profile/settings schema.
-- [ ] Complete owner-scoped uniqueness constraints for the remaining tenant-owned models.
+- [x] Replace global daily-note/reflection/coding-profile/budget uniqueness with owner-scoped composite constraints plus partial local-only unique indexes via migration 7; preserve existing local uniqueness.
 - [x] Scope generic CRUD list/get/create/update/delete to verified account ownership and validate tenant-owned foreign-key parents.
 - [x] Add cross-account CRUD regression coverage; propagate tenant ownership to recurring tasks and featured-photo updates.
 - [x] Scope core profile/settings/media/workspace paths and dashboard aggregates; add two-account regression coverage.
@@ -50,9 +50,9 @@
 - [ ] Scope Google Calendar/YouTube integration credentials, callbacks and direct queries to each account; add isolation tests.
 - [x] Add private Supabase Storage upload/download/delete path for cloud media; preserve local filesystem mode. Live bucket provisioning and remote integration tests remain pending.
 - [x] Wire frontend email/password sign-up/sign-in, refresh, protected routes and bearer-token API calls; live Supabase auth testing remains pending.
-- [ ] Account-aware backup/import/export, per-account integration credentials, Vercel deployment and full end-to-end tests.
+- [ ] Per-account integration credentials/callbacks, Vercel deployment and full end-to-end tests.
 
-The changes above are still a foundation, not a deployable multi-user release. Frontend email/password session wiring and private Supabase Storage API integration are now present, with local-mode compatibility preserved. The latest fully verified CI run predates this private-storage batch; the new storage isolation tests and backend/frontend build must pass before this batch is considered verified. No live PostgreSQL or Supabase project has been exercised. Account-aware backup/import/export, per-account integrations, PostgreSQL compatibility, owner-aware uniqueness constraints and full end-to-end tests remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
+The changes above are still a foundation, not a deployable multi-user release. Frontend email/password session wiring, private Supabase Storage access, account-scoped ZIP backup/import/export and owner-aware uniqueness migrations are implemented with local-mode compatibility preserved. CI has passed for the media and backup batches; the newest UUID/uniqueness hardening batch is being re-verified. No live PostgreSQL or Supabase project has been exercised. Per-account integrations, full PostgreSQL compatibility, live Auth/Storage verification, object orphan reconciliation and full end-to-end tests remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
 
 ## Migration phases
 
@@ -113,7 +113,7 @@ The current application is a single-workspace design with globally addressed rec
 
 
 ### Frontend email/password session foundation
-The React client now includes Supabase email/password sign-up and sign-in through the Supabase Auth REST endpoints (no Google account login), refresh-token handling, authenticated API bearer headers, protected planner/onboarding routes, a sign-out control, and a cloud-aware landing page. Setting `VITE_API_BASE_URL` automatically requires cloud sign-in; configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Vercel environment variables. This is client wiring only: it has not been validated against a live Supabase project, and cloud auth must remain disabled until all remaining backend ownership and private-media requirements are complete.
+The React client now includes Supabase email/password sign-up and sign-in through the Supabase Auth REST endpoints (no Google account login), email-confirmation redirect restoration, refresh-token handling, authenticated API bearer headers, protected planner/onboarding routes, a sign-out control, and a cloud-aware landing page. Setting `VITE_API_BASE_URL` automatically requires cloud sign-in; configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Vercel environment variables. This is client wiring only: it has not been validated against a live Supabase project, and cloud auth must remain disabled until all remaining backend ownership and private-media requirements are complete.
 
 
 ### Private cloud media storage
