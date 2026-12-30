@@ -65,6 +65,34 @@ function toSession(payload: Record<string, unknown>): AuthSession | null {
   };
 }
 
+
+export async function consumeAuthRedirect(): Promise<AuthSession | null> {
+  if (typeof window === "undefined" || !window.location.hash) return null;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  if (!accessToken || !refreshToken) return null;
+
+  if (!cloudAuthConfigured) throw new Error("Cloud sign-in is not configured.");
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) throw new Error("Email confirmation could not be completed. Please try signing in.");
+  const user = await response.json() as AuthSession["user"];
+  if (!user?.id) throw new Error("Email confirmation returned an invalid account session.");
+  const expiresIn = Number(params.get("expires_in") || 3600);
+  const session: AuthSession = {
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_at: Number(params.get("expires_at")) || Math.floor(Date.now() / 1000) + expiresIn,
+    token_type: params.get("token_type") || "bearer",
+    user,
+  };
+  writeSession(session);
+  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  return session;
+}
+
 export function currentSession(): AuthSession | null {
   return readSession();
 }
