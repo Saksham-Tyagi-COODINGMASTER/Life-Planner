@@ -50,6 +50,6 @@ def test_youtube_oauth_and_tracked_channels_are_account_scoped(monkeypatch):
         youtube_oauth.disconnect(db, user_one)
         assert youtube_oauth.status(db, user_one)["connected"] is False
         assert youtube_oauth.status(db, user_two)["connected"] is True
-        assert youtube_oauth.owner_for_state(db, state_one) == user_one  # state remains until consumed/expired
+        assert youtube_oauth.owner_for_state(db, state_one) is None
     finally:
         db.close()
