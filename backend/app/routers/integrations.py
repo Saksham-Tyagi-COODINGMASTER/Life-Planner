@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models
-from ..cloud_auth import require_local_workspace
+from ..cloud_auth import CloudUser, get_tenant_owner, require_local_workspace
 from ..config import settings
 from ..database import get_db
 from ..services import (
@@ -20,7 +20,7 @@ from ..services import (
     youtube_oauth,
 )
 
-router = APIRouter(dependencies=[Depends(require_local_workspace)])
+router = APIRouter()
 
 
 class CodeforcesSyncRequest(BaseModel):
@@ -35,19 +35,21 @@ class YouTubeTrackRequest(BaseModel):
 def sync_codeforces(
     payload: CodeforcesSyncRequest,
     db: Session = Depends(get_db),
+    owner: CloudUser | None = Depends(get_tenant_owner),
 ):
     handle = payload.handle
 
     if not handle:
         profile = db.scalar(
             select(models.CodingProfile).where(
-                models.CodingProfile.platform == "codeforces"
+                models.CodingProfile.platform == "codeforces",
+                models.CodingProfile.owner_id == owner.id if owner else models.CodingProfile.owner_id.is_(None),
             )
         )
         handle = profile.handle if profile else ""
 
     try:
-        return codeforces.sync_codeforces(db, handle or "")
+        return codeforces.sync_codeforces(db, handle or "", owner.id if owner else None)
     except codeforces.IntegrationError as exc:
         raise HTTPException(
             status_code=exc.status_code,
@@ -65,13 +67,14 @@ def sync_leetcode(
     if not handle:
         profile = db.scalar(
             select(models.CodingProfile).where(
-                models.CodingProfile.platform == "leetcode"
+                models.CodingProfile.platform == "leetcode",
+                models.CodingProfile.owner_id == owner.id if owner else models.CodingProfile.owner_id.is_(None),
             )
         )
         handle = profile.handle if profile else ""
 
     try:
-        return leetcode.sync_leetcode(db, handle or "")
+        return leetcode.sync_leetcode(db, handle or "", owner.id if owner else None)
     except leetcode.LeetCodeError as exc:
         raise HTTPException(
             status_code=exc.status_code,
@@ -83,12 +86,12 @@ def sync_leetcode(
 # Google Calendar
 # ---------------------------------------------------------
 
-@router.get("/integrations/google/status", tags=["Integrations"])
+@router.get("/integrations/google/status", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
 def google_status(db: Session = Depends(get_db)):
     return google_calendar.status(db)
 
 
-@router.get("/integrations/google/authorize", tags=["Integrations"])
+@router.get("/integrations/google/authorize", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
 def google_authorize(db: Session = Depends(get_db)):
     try:
         url = google_calendar.authorize_url(db)
@@ -101,7 +104,7 @@ def google_authorize(db: Session = Depends(get_db)):
     return {"authorize_url": url}
 
 
-@router.get("/integrations/google/callback", tags=["Integrations"])
+@router.get("/integrations/google/callback", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
 def google_callback(
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
@@ -133,7 +136,7 @@ def google_callback(
     )
 
 
-@router.post("/integrations/google/sync", tags=["Integrations"])
+@router.post("/integrations/google/sync", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
 def google_sync(db: Session = Depends(get_db)):
     try:
         return google_calendar.sync_events(db)
@@ -144,7 +147,7 @@ def google_sync(db: Session = Depends(get_db)):
         ) from exc
 
 
-@router.post("/integrations/google/disconnect", tags=["Integrations"])
+@router.post("/integrations/google/disconnect", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
 def google_disconnect(db: Session = Depends(get_db)):
     google_calendar.disconnect(db)
 
@@ -178,6 +181,7 @@ def youtube_status(db: Session = Depends(get_db)):
 @router.get(
     "/integrations/youtube/authorize",
     tags=["YouTube Studio"],
+    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_authorize(db: Session = Depends(get_db)):
     try:
@@ -194,6 +198,7 @@ def youtube_authorize(db: Session = Depends(get_db)):
 @router.get(
     "/integrations/youtube/callback",
     tags=["YouTube Studio"],
+    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_callback(
     code: str | None = Query(default=None),
@@ -229,6 +234,7 @@ def youtube_callback(
 @router.post(
     "/integrations/youtube/disconnect",
     tags=["YouTube Studio"],
+    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_disconnect(db: Session = Depends(get_db)):
     youtube_oauth.disconnect(db)
@@ -241,6 +247,7 @@ def youtube_disconnect(db: Session = Depends(get_db)):
 @router.post(
     "/youtube/channels/{channel_id}/sync",
     tags=["YouTube Studio"],
+    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_sync(
     channel_id: int,
@@ -267,7 +274,7 @@ def youtube_sync(
 # YouTube channel tracking and private analytics
 # ---------------------------------------------------------
 
-@router.post("/youtube/channels/track", tags=["YouTube Studio"])
+@router.post("/youtube/channels/track", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
 def youtube_track_channel(
     payload: YouTubeTrackRequest,
     db: Session = Depends(get_db),
@@ -280,7 +287,7 @@ def youtube_track_channel(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
-@router.get("/youtube/channels/{channel_id}/analytics", tags=["YouTube Studio"])
+@router.get("/youtube/channels/{channel_id}/analytics", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
 def youtube_channel_analytics(
     channel_id: int,
     days: int = Query(default=28, ge=1, le=365),
@@ -311,7 +318,7 @@ def _all_channel_analytics(db: Session, days: int) -> tuple[list[dict], list[dic
     return results, errors
 
 
-@router.get("/youtube/analytics/overview", tags=["YouTube Studio"])
+@router.get("/youtube/analytics/overview", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
 def youtube_all_channels_analytics(
     days: int = Query(default=28, ge=1, le=365),
     db: Session = Depends(get_db),
@@ -338,7 +345,7 @@ def youtube_all_channels_analytics(
     }
 
 
-@router.get("/youtube/analytics/compare", tags=["YouTube Studio"])
+@router.get("/youtube/analytics/compare", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
 def youtube_compare_channels(
     days: int = Query(default=28, ge=1, le=365),
     db: Session = Depends(get_db),
@@ -356,7 +363,7 @@ def youtube_compare_channels(
     return {"period_days": days, "channels": comparison, "errors": errors}
 
 
-@router.post("/youtube/channels/sync-all", tags=["YouTube Studio"])
+@router.post("/youtube/channels/sync-all", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
 def youtube_sync_all(db: Session = Depends(get_db)):
     channels = db.scalars(select(models.YouTubeChannel).order_by(models.YouTubeChannel.name)).all()
     results = []
