@@ -60,10 +60,10 @@ export function ScribbleTransition() {
   }, [pathname]);
   if (!run) return null;
   return (
-    <div key={run} className="lp-scribble" aria-hidden="true">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
-        <path pathLength={1} d="M-12 30 C30 8 60 40 40 52 C18 62 30 18 70 14 C105 16 90 62 60 78 C35 92 20 68 52 58 C85 48 96 92 116 84" />
-      </svg>
+    <div key={run} className="lp-columns-transition" aria-hidden="true">
+      {Array.from({ length: 5 }, (_, index) => (
+        <span key={index} className="lp-transition-column" style={{ "--column-index": index } as React.CSSProperties} />
+      ))}
     </div>
   );
 }
