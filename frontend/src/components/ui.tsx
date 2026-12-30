@@ -25,6 +25,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { getAccessToken } from "../lib/auth";
 import { cn, errorMessage } from "../lib/format";
 import { useEscape } from "../lib/hooks";
 import type { MediaItem } from "../lib/types";
@@ -450,6 +451,60 @@ export function ConfirmDialog({
   );
 }
 
+
+/* ------------------------------------------------------------------ authenticated private image */
+export function AuthenticatedImage({
+  src,
+  alt = "",
+  className,
+  draggable,
+}: {
+  src?: string | null;
+  alt?: string;
+  className?: string;
+  draggable?: boolean;
+}) {
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!src) {
+      setObjectUrl(null);
+      return;
+    }
+    let active = true;
+    let createdUrl: string | null = null;
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        const headers = new Headers();
+        if (token) headers.set("Authorization", `Bearer ${token}`);
+        const response = await fetch(src, { headers, signal: controller.signal });
+        if (!response.ok) throw new Error(`Image request failed (${response.status})`);
+        const blob = await response.blob();
+        if (!active) return;
+        createdUrl = URL.createObjectURL(blob);
+        setObjectUrl(createdUrl);
+      } catch {
+        if (active) setObjectUrl(null);
+      }
+    })();
+
+    return () => {
+      active = false;
+      controller.abort();
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [src]);
+
+  return objectUrl ? (
+    <img src={objectUrl} alt={alt} className={className} draggable={draggable} />
+  ) : (
+    <span className={cn("inline-block", className)} aria-label={alt || "Loading image"} />
+  );
+}
+
 /* ------------------------------------------------------------------ image upload */
 export function ImageUpload({
   onUploaded,
@@ -516,7 +571,7 @@ export function ImageUpload({
         >
           {shown ? (
             <>
-              <img src={shown} alt="Upload preview" className="h-full w-full object-cover" />
+              <AuthenticatedImage src={shown} alt="Upload preview" className="h-full w-full object-cover" />
               <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100">
                 {busy ? "Uploading…" : "Change image"}
               </span>
