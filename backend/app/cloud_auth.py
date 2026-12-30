@@ -94,3 +94,12 @@ def get_current_user(
     if owner is None:
         raise HTTPException(status_code=503, detail="Cloud accounts are not enabled on this deployment.")
     return owner
+
+
+def require_local_workspace() -> None:
+    """Fail closed for legacy global services not yet tenant-aware."""
+    if settings.cloud_auth_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="This feature is temporarily unavailable in cloud-account mode until account isolation is complete.",
+        )
