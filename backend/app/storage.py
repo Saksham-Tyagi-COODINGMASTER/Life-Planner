@@ -81,3 +81,42 @@ async def delete_private_object(object_path: str) -> None:
         raise HTTPException(status_code=502, detail="Private media storage could not be reached.") from exc
     if response.status_code not in (200, 204):
         raise HTTPException(status_code=502, detail="Private media storage could not delete this file.")
+
+def upload_private_object_sync(object_path: str, data: bytes, content_type: str) -> None:
+    headers = _headers(content_type)
+    headers["x-upsert"] = "false"
+    try:
+        with httpx.Client(timeout=60.0) as client:
+            response = client.post(_object_url(object_path), content=data, headers=headers)
+    except httpx.HTTPError as exc:
+        raise RuntimeError("Private media storage could not be reached.") from exc
+    if response.status_code not in (200, 201):
+        raise RuntimeError("Private media storage rejected the upload.")
+
+
+def download_private_object_sync(object_path: str) -> bytes:
+    try:
+        with httpx.Client(timeout=60.0) as client:
+            response = client.get(_object_url(object_path), headers=_headers())
+    except httpx.HTTPError as exc:
+        raise RuntimeError("Private media storage could not be reached.") from exc
+    if response.status_code != 200:
+        raise RuntimeError("Private media storage could not return this file.")
+    return response.content
+
+
+def delete_private_object_sync(object_path: str) -> None:
+    headers = _headers()
+    bucket = quote(settings.supabase_storage_bucket, safe="")
+    try:
+        with httpx.Client(timeout=30.0) as client:
+            response = client.request(
+                "DELETE",
+                f"{settings.supabase_url}/storage/v1/object/{bucket}",
+                json={"prefixes": [object_path.lstrip("/")]},
+                headers=headers,
+            )
+    except httpx.HTTPError as exc:
+        raise RuntimeError("Private media storage could not be reached.") from exc
+    if response.status_code not in (200, 204):
+        raise RuntimeError("Private media storage could not delete this file.")
