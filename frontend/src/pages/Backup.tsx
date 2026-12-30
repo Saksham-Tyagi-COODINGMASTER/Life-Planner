@@ -464,8 +464,7 @@ export default function Backup() {
             ))}
           </ol>
           <div className="mt-4 rounded-xl border border-white/[0.06] bg-ink-900/60 p-3 text-[11px] leading-relaxed text-ink-500">
-            Lifetime Planner has no login, so anyone who can open this installation can use it. Keep the backend bound to your own
-            computer and never expose it to the public internet. Backups are not encrypted — store them somewhere you trust.
+            {cloudRequired ? "Cloud backups are scoped to your signed-in account and stored in private object storage. Downloaded ZIP files are not encrypted, so store them somewhere you trust." : "Lifetime Planner local mode has no login, so anyone who can open this installation can use it. Keep the backend bound to your own computer and never expose it to the public internet. Backups are not encrypted — store them somewhere you trust."}
           </div>
         </Card>
       </div>
