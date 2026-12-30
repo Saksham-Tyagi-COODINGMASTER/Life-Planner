@@ -372,6 +372,7 @@ def create_event(
         "POST",
         EVENTS_URL,
         json_body=_event_payload(db, event, owner_id),
+        owner_id=owner_id,
     )
 
     if response is None:
@@ -397,7 +398,8 @@ def update_event(
         db,
         "PATCH",
         f"{EVENTS_URL}/{event.external_id}",
-        json_body=_event_payload(db, event),
+        json_body=_event_payload(db, event, owner_id),
+        owner_id=owner_id,
     )
 
 
@@ -414,30 +416,13 @@ def delete_event(
         "DELETE",
         f"{EVENTS_URL}/{event.external_id}",
         allow_missing=True,
+        owner_id=owner_id,
     )
 
 
-def _save_sync_token(db: Session, value: str) -> None:
-    row = db.get(models.AppSetting, SYNC_TOKEN_KEY)
-
-    if row is None:
-        db.add(models.AppSetting(key=SYNC_TOKEN_KEY, value=value))
-    else:
-        row.value = value
-        row.updated_at = datetime.utcnow()
-
-    version_row = db.get(models.AppSetting, SYNC_VERSION_KEY)
-
-    if version_row is None:
-        db.add(
-            models.AppSetting(
-                key=SYNC_VERSION_KEY,
-                value=SYNC_VERSION,
-            )
-        )
-    else:
-        version_row.value = SYNC_VERSION
-        version_row.updated_at = datetime.utcnow()
+def _save_sync_token(db: Session, value: str, owner_id: str | None = None) -> None:
+    _save_setting(db, SYNC_TOKEN_KEY, value, owner_id)
+    _save_setting(db, SYNC_VERSION_KEY, SYNC_VERSION, owner_id)
 
 
 def _fetch_events(
@@ -514,11 +499,11 @@ def _fetch_events(
     return events, next_sync_token
 
 
-def sync_events(db: Session) -> dict[str, Any]:
-    token = _access_token(db)
+def sync_events(db: Session, owner_id: str | None = None) -> dict[str, Any]:
+    token = _access_token(db, owner_id)
 
-    sync_row = db.get(models.AppSetting, SYNC_TOKEN_KEY)
-    version_row = db.get(models.AppSetting, SYNC_VERSION_KEY)
+    sync_row = _setting(db, SYNC_TOKEN_KEY, owner_id)
+    version_row = _setting(db, SYNC_VERSION_KEY, owner_id)
 
     sync_token = sync_row.value if sync_row else None
 
@@ -544,13 +529,14 @@ def sync_events(db: Session) -> dict[str, Any]:
         event.external_id: event
         for event in db.scalars(
             select(models.CalendarEvent).where(
-                models.CalendarEvent.external_id.is_not(None)
+                models.CalendarEvent.external_id.is_not(None),
+                models.CalendarEvent.owner_id == owner_id if owner_id else models.CalendarEvent.owner_id.is_(None),
             )
         ).all()
         if event.external_id
     }
 
-    tz = _local_tz(db)
+    tz = _local_tz(db, owner_id)
     added = updated = removed = unlinked = 0
 
     for google_event in events:
@@ -606,6 +592,7 @@ def sync_events(db: Session) -> dict[str, Any]:
         if row is None:
             db.add(
                 models.CalendarEvent(
+                    owner_id=owner_id,
                     source="google",
                     external_id=event_id,
                     **values,
@@ -619,7 +606,7 @@ def sync_events(db: Session) -> dict[str, Any]:
             updated += 1
 
     # Save the new token only after all pages have been processed.
-    _save_sync_token(db, next_sync_token)
+    _save_sync_token(db, next_sync_token, owner_id)
     db.commit()
 
     return {
