@@ -75,7 +75,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 - Migration 4 adds nullable `owner_id` columns and indexes to 30 user-owned tables; existing local rows remain `NULL` and local behavior is unchanged. The shared `exercises` catalogue is deliberately excluded.
 - Legacy `Profile` and `AppSetting` remain local-only. Cloud accounts use new `CloudProfile` and `CloudAppSetting` tables created by migration 5; this avoids rewriting the local singleton/key-only tables.
 - Generic CRUD routes now use a verified tenant dependency when cloud auth is enabled; local mode continues to query ownerless (`NULL`) rows.
-- Cross-account tests now cover generic task CRUD plus core profile/settings/media and dashboard/workspace isolation. Backup and integration routes are not yet tenant-isolated.
+- Cross-account tests now cover generic task CRUD plus core profile/settings/media and dashboard/workspace isolation. Test teardown also clears the new cloud profile/settings tables to keep repeated runs deterministic. Backup and integration routes are not yet tenant-isolated.
 - PostgreSQL compatibility has not been proven for all model types, migrations or queries.
 - No cloud object storage is configured.
 - No email/password UI or session refresh exists.
