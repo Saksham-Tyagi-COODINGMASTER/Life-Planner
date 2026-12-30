@@ -10,9 +10,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..cloud_auth import CloudUser, get_tenant_owner, require_local_workspace
 from ..config import settings
 from ..database import get_db
 from ..services import backup as backup_service
+from ..services import cloud_backup as cloud_backup_service
 from ..services.backup import BackupError
 
 router = APIRouter(prefix="/backup", tags=["Backup & Recovery"])
@@ -23,9 +25,9 @@ def _raise(exc: BackupError):
 
 
 @router.get("/export")
-def export_backup(db: Session = Depends(get_db)):
+def export_backup(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     try:
-        blob = backup_service.export_backup(db)
+        blob = cloud_backup_service.export_cloud_backup(db, owner.id) if owner else backup_service.export_backup(db)
     except BackupError as exc:
         _raise(exc)
     stamp = datetime.utcnow().strftime("%Y%m%d-%H%M%S")
@@ -65,6 +67,7 @@ async def import_backup(
     mode: str = Form("merge"),
     confirm_replace: bool = Form(False),
     db: Session = Depends(get_db),
+    owner: CloudUser | None = Depends(get_tenant_owner),
 ):
     raw = await _read_upload(file)
     try:
@@ -76,7 +79,7 @@ async def import_backup(
                 "Replace mode needs explicit confirmation. Nothing was changed."
             )
         preview = backup_service.preview_backup(parsed)
-        result = backup_service.apply_backup(db, parsed, mode)
+        result = cloud_backup_service.apply_cloud_backup(db, parsed, mode, owner.id) if owner else backup_service.apply_backup(db, parsed, mode)
     except BackupError as exc:
         _raise(exc)
     result["preview"] = preview
@@ -106,7 +109,7 @@ def _row(model, data: dict, **overrides):
 
 
 @router.post("/import-browser")
-def import_browser_data(payload: dict, db: Session = Depends(get_db)):
+def import_browser_data(payload: dict, db: Session = Depends(get_db), _local_only: None = Depends(require_local_workspace)):
     """Copy a browser-only planner into an empty workspace, all or nothing."""
     if db.get(models.Profile, 1) is not None:
         raise HTTPException(status_code=409, detail="This workspace already has a profile. Nothing was changed.")
@@ -149,12 +152,18 @@ def import_browser_data(payload: dict, db: Session = Depends(get_db)):
 
 
 @router.get("/safety-backups")
-def list_safety_backups():
-    return backup_service.list_safety_backups()
+def list_safety_backups(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+    return cloud_backup_service.list_cloud_safety_backups(db, owner.id) if owner else backup_service.list_safety_backups()
 
 
 @router.get("/safety-backups/{name}")
-def download_safety_backup(name: str):
+def download_safety_backup(name: str, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+    if owner:
+        try:
+            blob = cloud_backup_service.get_cloud_safety_backup(db, owner.id, name)
+        except BackupError as exc:
+            _raise(exc)
+        return Response(content=blob, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "private, no-store"})
     try:
         path = backup_service.safety_backup_path(name)
     except BackupError as exc:

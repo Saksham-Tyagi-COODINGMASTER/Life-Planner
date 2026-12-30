@@ -65,7 +65,7 @@ function greeting(): string {
 
 export default function Dashboard() {
   const { profile, currency } = useWorkspace();
-  const { data, loading, error, reload } = useAsync<DashboardData>(() => api.dashboard(), []);
+  const { data, loading, error, reload, setData } = useAsync<DashboardData>(() => api.dashboard(), []);
   const { toast } = useToast();
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickTitle, setQuickTitle] = useState("");
@@ -103,11 +103,37 @@ export default function Dashboard() {
   };
 
   const toggleTask = async (id: number, completed: boolean) => {
+    const previousCompleted = data?.tasks.today_list.find((task) => task.id === id)?.completed;
+    if (previousCompleted === undefined || previousCompleted === completed) return;
+
+    // Reflect the change immediately; the API write and aggregate refresh happen in the background.
+    const applyCompletion = (nextCompleted: boolean) => {
+      setData((current) => {
+        if (!current) return current;
+        const delta = nextCompleted ? 1 : -1;
+        return {
+          ...current,
+          tasks: {
+            ...current.tasks,
+            today_done: Math.max(0, current.tasks.today_done + delta),
+            open: Math.max(0, current.tasks.open - delta),
+            today_list: current.tasks.today_list.map((task) =>
+              task.id === id ? { ...task, completed: nextCompleted } : task,
+            ),
+          },
+        };
+      });
+    };
+
+    applyCompletion(completed);
     setToggling(id);
     try {
-      await api.patch(`/tasks/${id}`, { completed });
-      reload();
+      const updated = await api.patch<{ recurrence: string }>(`/tasks/${id}`, { completed });
+      // Ordinary completion only changes values already updated optimistically.
+      // Recurring completion creates a new server-side task, so refresh that case only.
+      if (updated.recurrence !== "none") void reload();
     } catch (err) {
+      applyCompletion(previousCompleted);
       toast(errorMessage(err), "error");
     } finally {
       setToggling(null);

@@ -92,7 +92,7 @@ def _extra_stats(handle: str) -> dict[str, Any]:
     return out
 
 
-def sync_leetcode(db: Session, handle: str) -> dict[str, Any]:
+def sync_leetcode(db: Session, handle: str, owner_id: str | None = None) -> dict[str, Any]:
     handle = handle.strip().lstrip("@")
     if not handle or len(handle) > 100 or any(ch.isspace() for ch in handle):
         raise LeetCodeError("Enter a valid LeetCode username.", 400)
@@ -125,9 +125,9 @@ def sync_leetcode(db: Session, handle: str) -> dict[str, Any]:
         "recent_submissions_limit": 20,
     }
 
-    profile = db.scalar(select(models.CodingProfile).where(models.CodingProfile.platform == "leetcode"))
+    profile = db.scalar(select(models.CodingProfile).where(models.CodingProfile.platform == "leetcode", models.CodingProfile.owner_id == owner_id if owner_id else models.CodingProfile.owner_id.is_(None)))
     if profile is None:
-        profile = models.CodingProfile(platform="leetcode", handle=handle)
+        profile = models.CodingProfile(platform="leetcode", handle=handle, owner_id=owner_id)
         db.add(profile)
 
     recent = data.get("recentAcSubmissionList") or []

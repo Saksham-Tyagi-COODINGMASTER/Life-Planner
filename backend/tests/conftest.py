@@ -32,9 +32,16 @@ def client():
 def clear_workspace() -> None:
     db = SessionLocal()
     try:
+        db.execute(delete(models.CloudProfile))
+        db.execute(delete(models.CloudAppSetting))
+        db.execute(delete(models.CloudSafetyBackup))
+        db.execute(delete(models.Exercise).where(models.Exercise.is_custom.is_(True)))
         for spec in reversed(TABLE_SPECS):
             if spec.name == "exercises":
-                continue  # the seeded exercise library stays available
+                # Preserve the shared seeded catalogue, but remove private/local
+                # custom rows so they cannot leak between regression tests.
+                db.execute(delete(models.Exercise).where(models.Exercise.is_custom.is_(True)))
+                continue
             db.execute(delete(spec.model))
         db.commit()
     finally:

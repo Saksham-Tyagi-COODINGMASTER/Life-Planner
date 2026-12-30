@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .models import Media
+from .storage import upload_private_object, delete_private_object, storage_ready
 
 MAGIC: list[tuple[bytes, str, str]] = [
     (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
@@ -37,7 +38,7 @@ def detect_image(data: bytes) -> tuple[str, str] | None:
     return None
 
 
-async def store_upload(db: Session, upload: UploadFile, kind: str = "image") -> Media:
+async def store_upload(db: Session, upload: UploadFile, kind: str = "image", owner_id: str | None = None) -> Media:
     video = kind == "video"
     max_mb = settings.max_video_mb if video else settings.max_upload_mb
     limit = max_mb * 1024 * 1024
@@ -58,20 +59,46 @@ async def store_upload(db: Session, upload: UploadFile, kind: str = "image") -> 
         )
     mime, ext = detected
     settings.ensure_dirs()
-    filename = f"{uuid.uuid4().hex}{ext}"
-    target = (settings.media_dir / filename).resolve()
-    if target.parent != settings.media_dir.resolve():
-        raise HTTPException(status_code=400, detail="Invalid file path.")
-    target.write_bytes(data)
+    object_name = f"{uuid.uuid4().hex}{ext}"
+    filename = f"{owner_id}/{object_name}" if owner_id else object_name
+    if owner_id:
+        if not storage_ready():
+            raise HTTPException(
+                status_code=503,
+                detail="Cloud media storage is not configured. Uploads are disabled until private storage is ready.",
+            )
+        await upload_private_object(filename, data, mime)
+    else:
+        target = (settings.media_dir / filename).resolve()
+        if target.parent != settings.media_dir.resolve():
+            raise HTTPException(status_code=400, detail="Invalid file path.")
+        target.write_bytes(data)
     media = Media(
+        owner_id=owner_id,
         filename=filename,
         original_name=(upload.filename or "image")[:255],
         mime=mime,
         size=len(data),
         sha256=hashlib.sha256(data).hexdigest(),
     )
-    db.add(media)
-    db.commit()
+    try:
+        db.add(media)
+        db.commit()
+    except Exception:
+        db.rollback()
+        # If the metadata transaction fails, do not leave an uploaded object
+        # (or local file) behind without a corresponding Media row.
+        if owner_id:
+            try:
+                await delete_private_object(filename)
+            except Exception:
+                pass  # A private orphan is safer than masking the DB failure.
+        else:
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
     db.refresh(media)
     return media
 

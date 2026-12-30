@@ -1,4 +1,5 @@
 import { LocalError, localRequest } from "./local";
+import { getAccessToken } from "./auth";
 import type { BrowserData } from "./local";
 import type {
   BackupPreview,
@@ -20,24 +21,23 @@ export class ApiError extends Error {
   }
 }
 
-const UNREACHABLE = "The server isn’t responding. Start it with start.bat or start.sh, then reload.";
+const UNREACHABLE = "The server isn’t responding. Check the API service, then reload.";
 const SEEN_KEY = "lp-server";
+// When set (Vercel/cloud), API failures must never fall back to browser-local
+// storage: that would silently split one account's data across devices.
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+const apiUrl = (path: string) => `${API_BASE_URL}/api${path}`;
 let detection: Promise<boolean> | null = null;
 let useServer = false;
 
-/** True once the FastAPI server has answered. Valid after the first request. */
+/** True once the FastAPI server has answered or cloud API mode is configured. */
 export const serverMode = () => useServer;
 
-/**
- * Use the FastAPI server when it is there, otherwise this browser's storage.
- * A browser that has used the server never falls back silently, so records
- * cannot end up split between the two.
- */
 function detectServer(): Promise<boolean> {
   detection ??= (async () => {
     let found = false;
     try {
-      const response = await fetch("/api/health", { signal: AbortSignal.timeout(4000) });
+      const response = await fetch(apiUrl("/health"), { signal: AbortSignal.timeout(4000) });
       found = response.ok && (await response.json()).app === "Lifetime Planner";
     } catch {
       /* no server */
@@ -62,7 +62,10 @@ function detectServer(): Promise<boolean> {
 async function serverRequest<T>(path: string, options: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, options);
+    const headers = new Headers(options.headers);
+    const token = await getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    response = await fetch(apiUrl(path), { ...options, headers });
   } catch {
     throw new ApiError(0, UNREACHABLE);
   }
@@ -80,6 +83,10 @@ async function serverRequest<T>(path: string, options: RequestInit): Promise<T> 
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (API_BASE_URL) {
+    useServer = true;
+    return serverRequest<T>(path, options);
+  }
   if (await detectServer()) return serverRequest<T>(path, options);
   try {
     return (await localRequest(path, options)) as T;
@@ -95,6 +102,29 @@ function jsonOptions(method: string, body: unknown): RequestInit {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   };
+}
+
+
+async function downloadFile(path: string, fallbackName: string): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    const headers = new Headers();
+    const token = await getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    response = await fetch(apiUrl(path), { headers });
+  } catch {
+    throw new ApiError(0, UNREACHABLE);
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail = body?.detail;
+    throw new ApiError(response.status, typeof detail === "string" ? detail : `Download failed (${response.status}).`);
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get("content-disposition") || "";
+  const match = /filename="([^"]+)"/.exec(disposition);
+  const filename = response.headers.get("x-backup-filename") || match?.[1] || fallbackName;
+  return { blob, filename };
 }
 
 export const api = {
@@ -140,5 +170,6 @@ export const api = {
   },
   importBrowserData: (data: BrowserData) => request<{ message: string }>("/backup/import-browser", jsonOptions("POST", data)),
   safetyBackups: () => request<SafetyBackup[]>("/backup/safety-backups"),
-  exportBackupUrl: "/api/backup/export",
+  downloadBackup: () => downloadFile("/backup/export", "lifetime-planner-backup.zip"),
+  downloadSafetyBackup: (name: string) => downloadFile(`/backup/safety-backups/${encodeURIComponent(name)}`, name),
 };

@@ -11,11 +11,24 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..database import get_db
+from ..cloud_auth import CloudUser, get_tenant_owner
 from ..schemas import ProfileRead
 
 router = APIRouter(tags=["Dashboard"])
 
 TOPIC_LIMIT = 8
+
+
+def _owned(statement, model, owner: CloudUser | None):
+    if not hasattr(model, "owner_id"):
+        return statement
+    return statement.where(model.owner_id == owner.id) if owner else statement.where(model.owner_id.is_(None))
+
+
+def _profile_for(db: Session, owner: CloudUser | None):
+    if owner is None:
+        return db.get(models.Profile, 1)
+    return db.scalar(select(models.CloudProfile).where(models.CloudProfile.owner_id == owner.id))
 
 
 def _iso(value: Any) -> Any:
@@ -49,17 +62,17 @@ def _compute_streak(days: set[date], today: date) -> tuple[int, int]:
 
 
 @router.get("/dashboard")
-def get_dashboard(db: Session = Depends(get_db)):
+def get_dashboard(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     today = date.today()
     now = datetime.now()
     week_start_date = today - timedelta(days=today.weekday())
     month = today.strftime("%Y-%m")
     year = str(today.year)
 
-    profile = db.get(models.Profile, 1)
+    profile = _profile_for(db, owner)
 
     # ---------------- tasks
-    tasks = db.scalars(select(models.Task)).all()
+    tasks = db.scalars(_owned(select(models.Task), models.Task, owner)).all()
     tasks_today = [t for t in tasks if t.due_date and t.due_date.date() == today and t.parent_id is None]
     done_today = [t for t in tasks if t.completed and t.completed_at and t.completed_at.date() == today and t.parent_id is None]
     overdue = [t for t in tasks if not t.completed and t.due_date and t.due_date < now and t.parent_id is None]
@@ -76,8 +89,8 @@ def get_dashboard(db: Session = Depends(get_db)):
         productivity.append({"date": day.isoformat(), "label": day.strftime("%a"), "completed": count})
 
     # ---------------- goals + milestones
-    goals = db.scalars(select(models.Goal)).all()
-    milestones = db.scalars(select(models.Milestone)).all()
+    goals = db.scalars(_owned(select(models.Goal), models.Goal, owner)).all()
+    milestones = db.scalars(_owned(select(models.Milestone), models.Milestone, owner)).all()
     milestones_by_goal: dict[int, list[models.Milestone]] = defaultdict(list)
     for m in milestones:
         milestones_by_goal[m.goal_id].append(m)
@@ -101,9 +114,9 @@ def get_dashboard(db: Session = Depends(get_db)):
     active_goal_progress = [g["progress"] for g in monthly_goals + yearly_goals if g["status"] == "active"]
 
     # ---------------- academics
-    courses = db.scalars(select(models.Course)).all()
+    courses = db.scalars(_owned(select(models.Course), models.Course, owner)).all()
     course_by_id = {c.id: c for c in courses}
-    assignments = db.scalars(select(models.Assignment)).all()
+    assignments = db.scalars(_owned(select(models.Assignment), models.Assignment, owner)).all()
     graded = [a for a in assignments if a.grade is not None and a.max_grade]
     weighted_total = sum(a.weight for a in graded)
     avg_grade = (
@@ -111,11 +124,11 @@ def get_dashboard(db: Session = Depends(get_db)):
         if weighted_total > 0
         else None
     )
-    attendance = db.scalars(select(models.AttendanceRecord)).all()
+    attendance = db.scalars(_owned(select(models.AttendanceRecord), models.AttendanceRecord, owner)).all()
     attendance_rate = (
         round(sum(1 for a in attendance if a.present) / len(attendance) * 100, 1) if attendance else None
     )
-    study_sessions = db.scalars(select(models.StudySession)).all()
+    study_sessions = db.scalars(_owned(select(models.StudySession), models.StudySession, owner)).all()
     study_minutes_week = sum(s.minutes for s in study_sessions if s.date >= week_start_date)
     upcoming_academics = sorted(
         [a for a in assignments if a.due_date and a.due_date >= now and a.status in ("todo", "in_progress")],
@@ -123,7 +136,7 @@ def get_dashboard(db: Session = Depends(get_db)):
     )
 
     # ---------------- coding
-    problems = db.scalars(select(models.CodingProblem)).all()
+    problems = db.scalars(_owned(select(models.CodingProblem), models.CodingProblem, owner)).all()
     solved = [p for p in problems if p.status == "solved"]
     by_difficulty = Counter(p.difficulty for p in solved)
     by_topic = Counter(p.topic or "General" for p in solved)
@@ -137,13 +150,13 @@ def get_dashboard(db: Session = Depends(get_db)):
         )
     solved_week = sum(1 for p in solved if p.date_solved and p.date_solved >= week_start_date)
     contests = sorted(
-        db.scalars(select(models.CodingContest)).all(),
+        db.scalars(_owned(select(models.CodingContest), models.CodingContest, owner)).all(),
         key=lambda c: (c.date or datetime.min),
     )
-    coding_profiles = db.scalars(select(models.CodingProfile)).all()
+    coding_profiles = db.scalars(_owned(select(models.CodingProfile), models.CodingProfile, owner)).all()
 
     # ---------------- finance
-    transactions = db.scalars(select(models.Transaction)).all()
+    transactions = db.scalars(_owned(select(models.Transaction), models.Transaction, owner)).all()
     month_tx = [t for t in transactions if t.date.strftime("%Y-%m") == month]
     income = round(sum(t.amount for t in month_tx if t.kind == "income"), 2)
     expense = round(sum(t.amount for t in month_tx if t.kind == "expense"), 2)
@@ -167,13 +180,13 @@ def get_dashboard(db: Session = Depends(get_db)):
                 "expense": round(sum(t.amount for t in rows if t.kind == "expense"), 2),
             }
         )
-    budgets = db.scalars(select(models.Budget).where(models.Budget.month == month)).all()
-    savings = db.scalars(select(models.SavingsGoal)).all()
+    budgets = db.scalars(_owned(select(models.Budget), models.Budget, owner).where(models.Budget.month == month)).all()
+    savings = db.scalars(_owned(select(models.SavingsGoal), models.SavingsGoal, owner)).all()
 
     # ---------------- fitness
-    workouts = db.scalars(select(models.Workout)).all()
+    workouts = db.scalars(_owned(select(models.Workout), models.Workout, owner)).all()
     week_workouts = [w for w in workouts if w.date >= week_start_date]
-    workout_sets = db.scalars(select(models.WorkoutSet)).all()
+    workout_sets = db.scalars(_owned(select(models.WorkoutSet), models.WorkoutSet, owner)).all()
     workout_by_id = {w.id: w for w in workouts}
     muscle_sets: Counter = Counter()
     muscle_volume: Counter = Counter()
@@ -182,22 +195,22 @@ def get_dashboard(db: Session = Depends(get_db)):
         if w and w.date >= today - timedelta(days=29):
             muscle_sets[s.muscle_group] += 1
             muscle_volume[s.muscle_group] += (s.weight or 0) * (s.reps or 0)
-    metrics = db.scalars(select(models.BodyMetric)).all()
+    metrics = db.scalars(_owned(select(models.BodyMetric), models.BodyMetric, owner)).all()
     metrics_sorted = sorted(metrics, key=lambda m: (m.date, m.id))
-    fitness_goals = db.scalars(select(models.FitnessGoal)).all()
+    fitness_goals = db.scalars(_owned(select(models.FitnessGoal), models.FitnessGoal, owner)).all()
 
     # ---------------- focus
     # Focus analytics count focus blocks only; breaks are stored separately.
     focus_sessions = [
-        f for f in db.scalars(select(models.FocusSession)).all() if f.session_type == "focus"
+        f for f in db.scalars(_owned(select(models.FocusSession), models.FocusSession, owner)).all() if f.session_type == "focus"
     ]
     week_start_dt = datetime.combine(week_start_date, time.min)
     focus_week = [f for f in focus_sessions if f.started_at >= week_start_dt]
     focus_today = [f for f in focus_sessions if f.started_at.date() == today]
 
     # ---------------- projects
-    projects = db.scalars(select(models.Project)).all()
-    project_ms = db.scalars(select(models.ProjectMilestone)).all()
+    projects = db.scalars(_owned(select(models.Project), models.Project, owner)).all()
+    project_ms = db.scalars(_owned(select(models.ProjectMilestone), models.ProjectMilestone, owner)).all()
     pms_by_project: dict[int, list[models.ProjectMilestone]] = defaultdict(list)
     for m in project_ms:
         pms_by_project[m.project_id].append(m)
@@ -222,7 +235,7 @@ def get_dashboard(db: Session = Depends(get_db)):
         )
 
     # ---------------- calendar
-    events = db.scalars(select(models.CalendarEvent)).all()
+    events = db.scalars(_owned(select(models.CalendarEvent), models.CalendarEvent, owner)).all()
     horizon = now + timedelta(days=14)
     upcoming_events = sorted(
         [e for e in events if e.start_at >= now - timedelta(hours=12) and e.start_at <= horizon],
@@ -230,11 +243,11 @@ def get_dashboard(db: Session = Depends(get_db)):
     )
 
     # ---------------- photos / memories
-    photos = db.scalars(select(models.Photo)).all()
+    photos = db.scalars(_owned(select(models.Photo), models.Photo, owner)).all()
     latest_photo = sorted(
         [p for p in photos if p.featured], key=lambda p: p.month, reverse=True
     )
-    memories = db.scalars(select(models.Memory)).all()
+    memories = db.scalars(_owned(select(models.Memory), models.Memory, owner)).all()
 
     # ---------------- upcoming deadlines
     upcoming: list[dict[str, Any]] = []
@@ -289,7 +302,7 @@ def get_dashboard(db: Session = Depends(get_db)):
                     "link": "/app/projects",
                 }
             )
-    for c in db.scalars(select(models.Competition)).all():
+    for c in db.scalars(_owned(select(models.Competition), models.Competition, owner)).all():
         if c.registration_deadline and c.registration_deadline >= now and c.status in ("planned", "registered"):
             upcoming.append(
                 {
@@ -325,6 +338,7 @@ def get_dashboard(db: Session = Depends(get_db)):
                     "category": t.category,
                     "due_date": _iso(t.due_date),
                     "completed": t.completed,
+                    "recurrence": t.recurrence,
                 }
                 for t in tasks_today
             ],

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { api } from "../lib/api";
 import type { Profile, WorkspaceInfo } from "../lib/types";
 import { errorMessage } from "../lib/format";
+import { useAuth } from "./AuthContext";
 
 interface WorkspaceContextValue {
   workspace: WorkspaceInfo | null;
@@ -24,6 +25,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { ready: authReady, required: authRequired, session } = useAuth();
 
   const loadAll = useCallback(async () => {
     try {
@@ -50,8 +52,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!authReady) return;
+    if (authRequired && !session) {
+      setWorkspace(null);
+      setProfile(null);
+      setSettings({});
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     void loadAll();
-  }, [loadAll]);
+  }, [authReady, authRequired, session?.access_token, loadAll]);
 
   const refreshWorkspace = useCallback(async () => {
     const [ws, settingRows] = await Promise.all([api.workspace(), api.settings()]);

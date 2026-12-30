@@ -1,18 +1,18 @@
 """Ordered, versioned database migrations.
 
-Each migration runs once and is recorded in `schema_migrations`.
-Migration 1 creates the full initial schema from the SQLAlchemy models;
-later migrations alter or seed data in place.
+Each migration runs once and is recorded in schema_migrations. Migration 1
+creates the full initial schema from SQLAlchemy models; later migrations
+alter or seed data in place on both SQLite and PostgreSQL.
 """
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Callable
 
-from sqlalchemy import text
+from sqlalchemy import MetaData, Table, inspect, text
 from sqlalchemy.engine import Engine
 
-from . import models  # noqa: F401  (registers all tables on Base.metadata)
+from . import models  # noqa: F401
 from .database import Base, engine
 
 EXERCISE_SEED: list[tuple[str, str, str, str]] = [
@@ -63,7 +63,7 @@ def _m002_seed_exercises(target: Engine) -> None:
         conn.execute(
             text(
                 "INSERT INTO exercises (name, muscle_group, equipment, description, is_custom, created_at) "
-                "VALUES (:name, :muscle_group, :equipment, :description, 0, :created_at)"
+                "VALUES (:name, :muscle_group, :equipment, :description, :is_custom, :created_at)"
             ),
             [
                 {
@@ -71,7 +71,8 @@ def _m002_seed_exercises(target: Engine) -> None:
                     "muscle_group": group,
                     "equipment": equipment,
                     "description": description,
-                    "created_at": datetime.utcnow().isoformat(sep=" "),
+                    "is_custom": False,
+                    "created_at": datetime.utcnow(),
                 }
                 for name, group, equipment, description in EXERCISE_SEED
             ],
@@ -79,23 +80,23 @@ def _m002_seed_exercises(target: Engine) -> None:
 
 
 def _m003_focus_studio_sessions(target: Engine) -> None:
-    """Extend focus_sessions for Focus Studio (types, status, task link, notes, tags)."""
+    """Extend focus_sessions using SQLAlchemy's dialect-independent inspector."""
+    inspector = inspect(target)
+    if not inspector.has_table("focus_sessions"):
+        return
+    existing = {column["name"] for column in inspector.get_columns("focus_sessions")}
+    additions = {
+        "session_type": "VARCHAR(20) NOT NULL DEFAULT 'focus'",
+        "status": "VARCHAR(20) NOT NULL DEFAULT 'completed'",
+        "task_id": "INTEGER REFERENCES tasks(id) ON DELETE SET NULL",
+        "subject": "VARCHAR(120) NOT NULL DEFAULT ''",
+        "notes": "TEXT NOT NULL DEFAULT ''",
+        "tags": "TEXT NOT NULL DEFAULT '[]'",
+    }
     with target.begin() as conn:
-        existing = {
-            row[1] for row in conn.execute(text("PRAGMA table_info(focus_sessions)")).fetchall()
-        }
-        additions = {
-            "session_type": "VARCHAR(20) NOT NULL DEFAULT 'focus'",
-            "status": "VARCHAR(20) NOT NULL DEFAULT 'completed'",
-            "task_id": "INTEGER REFERENCES tasks(id) ON DELETE SET NULL",
-            "subject": "VARCHAR(120) NOT NULL DEFAULT ''",
-            "notes": "TEXT NOT NULL DEFAULT ''",
-            "tags": "TEXT NOT NULL DEFAULT '[]'",
-        }
         for column, ddl in additions.items():
             if column not in existing:
                 conn.execute(text(f"ALTER TABLE focus_sessions ADD COLUMN {column} {ddl}"))
-        # Keep legacy rows accurate: breaks vs focus, and a three-state status.
         conn.execute(text("UPDATE focus_sessions SET session_type = 'break' WHERE mode = 'break'"))
         conn.execute(
             text(
@@ -105,15 +106,176 @@ def _m003_focus_studio_sessions(target: Engine) -> None:
         )
 
 
+def _m004_add_tenant_owner_columns(target: Engine) -> None:
+    """Add nullable account keys while preserving ownerless local records."""
+    tenant_tables = [
+        "media",
+        "tasks",
+        "daily_notes",
+        "goals",
+        "milestones",
+        "reflections",
+        "achievements",
+        "courses",
+        "assignments",
+        "attendance",
+        "study_sessions",
+        "coding_profiles",
+        "coding_problems",
+        "coding_contests",
+        "projects",
+        "project_milestones",
+        "competitions",
+        "transactions",
+        "budgets",
+        "savings_goals",
+        "workouts",
+        "workout_sets",
+        "body_metrics",
+        "fitness_goals",
+        "focus_sessions",
+        "memories",
+        "photos",
+        "calendar_events",
+        "youtube_channels",
+        "youtube_videos",
+    ]
+    inspector = inspect(target)
+    with target.begin() as conn:
+        for table in tenant_tables:
+            if not inspector.has_table(table):
+                continue
+            columns = {column["name"] for column in inspector.get_columns(table)}
+            if "owner_id" not in columns:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN owner_id VARCHAR(36)"))
+            conn.execute(text(
+                f"CREATE INDEX IF NOT EXISTS ix_{table}_owner_id ON {table} (owner_id)"
+            ))
+
+
+
+def _m005_cloud_profile_settings(target: Engine) -> None:
+    """Create separate account-owned profile/settings tables without changing local tables."""
+    Base.metadata.create_all(bind=target, tables=[
+        models.CloudProfile.__table__,
+        models.CloudAppSetting.__table__,
+    ])
+
+
+def _m006_cloud_safety_backups(target: Engine) -> None:
+    """Create account-scoped safety backup metadata without touching local snapshots."""
+    Base.metadata.create_all(bind=target, tables=[models.CloudSafetyBackup.__table__])
+
+
+def _m008_exercise_tenant_owner(target: Engine) -> None:
+    """Add nullable ownership to custom exercises; seeded catalogue rows stay shared."""
+    inspector = inspect(target)
+    if not inspector.has_table("exercises"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("exercises")}
+    with target.begin() as conn:
+        if "owner_id" not in columns:
+            conn.execute(text("ALTER TABLE exercises ADD COLUMN owner_id VARCHAR(36)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_exercises_owner_id ON exercises (owner_id)"))
+
+
+def _m007_owner_scoped_uniqueness(target: Engine) -> None:
+    """Replace global per-workspace uniqueness with tenant + local partial uniqueness."""
+    definitions = {
+        "daily_notes": ("daily_notes_date_key", "uq_daily_note_owner_date", "owner_id, date"),
+        "reflections": ("uq_reflection_period", "uq_reflection_owner_period", "owner_id, kind, period"),
+        "coding_profiles": ("coding_profiles_platform_key", "uq_coding_profile_owner_platform", "owner_id, platform"),
+        "budgets": ("uq_budget_category_month", "uq_budget_owner_category_month", "owner_id, category, month"),
+    }
+    inspector = inspect(target)
+    if target.dialect.name == "sqlite":
+        for table_name in definitions:
+            if not inspector.has_table(table_name):
+                continue
+            table = Base.metadata.tables[table_name]
+            backup_name = f"{table_name}_m007_backup"
+            columns = ", ".join(column.name for column in table.columns)
+            # Keep the rebuild atomic: if any DDL/copy step fails, SQLite rolls
+            # back to the original table and the migration can be retried safely.
+            with target.begin() as conn:
+                conn.execute(text(f"DROP TABLE IF EXISTS {backup_name}"))
+                conn.execute(text(f"CREATE TABLE {backup_name} AS SELECT * FROM {table_name}"))
+                conn.execute(text(f"DROP TABLE {table_name}"))
+                table.create(bind=conn, checkfirst=False)
+                conn.execute(text(
+                    f"INSERT INTO {table_name} ({columns}) SELECT {columns} FROM {backup_name}"
+                ))
+                conn.execute(text(f"DROP TABLE {backup_name}"))
+    elif target.dialect.name == "postgresql":
+        with target.begin() as conn:
+            for table_name, (old_constraint, new_constraint, columns) in definitions.items():
+                if not inspector.has_table(table_name):
+                    continue
+                existing = {
+                    item.get("name")
+                    for item in inspector.get_unique_constraints(table_name)
+                }
+                conn.execute(text(
+                    f"ALTER TABLE {table_name} DROP CONSTRAINT IF EXISTS {old_constraint}"
+                ))
+                if new_constraint not in existing:
+                    conn.execute(text(
+                        f"ALTER TABLE {table_name} ADD CONSTRAINT {new_constraint} UNIQUE ({columns})"
+                    ))
+        for table_name in definitions:
+            if inspector.has_table(table_name):
+                for index in Base.metadata.tables[table_name].indexes:
+                    index.create(bind=target, checkfirst=True)
+    else:
+        raise RuntimeError("Tenant uniqueness migration supports SQLite and PostgreSQL only.")
+
+
+
+
+def _m009_exercise_owner_uniqueness(target: Engine) -> None:
+    """Allow duplicate custom exercise names across accounts; preserve local global uniqueness."""
+    inspector = inspect(target)
+    if not inspector.has_table("exercises"):
+        return
+    table = Base.metadata.tables["exercises"]
+    if target.dialect.name == "sqlite":
+        backup_name = "exercises_m009_backup"
+        columns = ", ".join(column.name for column in table.columns)
+        with target.begin() as conn:
+            conn.execute(text(f"DROP TABLE IF EXISTS {backup_name}"))
+            conn.execute(text(f"CREATE TABLE {backup_name} AS SELECT * FROM exercises"))
+            conn.execute(text("DROP TABLE exercises"))
+            table.create(bind=conn, checkfirst=False)
+            conn.execute(text(f"INSERT INTO exercises ({columns}) SELECT {columns} FROM {backup_name}"))
+            conn.execute(text(f"DROP TABLE {backup_name}"))
+    elif target.dialect.name == "postgresql":
+        existing = {item.get("name") for item in inspector.get_unique_constraints("exercises")}
+        with target.begin() as conn:
+            conn.execute(text("ALTER TABLE exercises DROP CONSTRAINT IF EXISTS exercises_name_key"))
+            if "uq_exercise_owner_name" not in existing:
+                conn.execute(text(
+                    "ALTER TABLE exercises ADD CONSTRAINT uq_exercise_owner_name UNIQUE (owner_id, name)"
+                ))
+        for index in table.indexes:
+            index.create(bind=target, checkfirst=True)
+    else:
+        raise RuntimeError("Exercise ownership migration supports SQLite and PostgreSQL only.")
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (1, "initial_schema", _m001_initial_schema),
     (2, "seed_exercise_library", _m002_seed_exercises),
     (3, "focus_studio_sessions", _m003_focus_studio_sessions),
+    (4, "tenant_owner_columns", _m004_add_tenant_owner_columns),
+    (5, "cloud_profile_settings", _m005_cloud_profile_settings),
+    (6, "cloud_safety_backups", _m006_cloud_safety_backups),
+    (7, "owner_scoped_uniqueness", _m007_owner_scoped_uniqueness),
+    (8, "exercise_tenant_owner", _m008_exercise_tenant_owner),
+    (9, "exercise_owner_uniqueness", _m009_exercise_owner_uniqueness),
 ]
 
 
 def run_migrations(target: Engine | None = None) -> list[int]:
-    """Apply pending migrations and return the versions applied in this call."""
     target = target or engine
     with target.begin() as conn:
         conn.execute(

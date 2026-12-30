@@ -75,10 +75,10 @@ def _channel_reference(value: str) -> tuple[str, str]:
     raise YouTubeAnalyticsError("Supported URLs are /@handle and /channel/UC… URLs.")
 
 
-def resolve_channel(db: Session, reference: str) -> dict[str, Any]:
+def resolve_channel(db: Session, reference: str, owner_id: str | None = None) -> dict[str, Any]:
     """Resolve a channel using the connected account's OAuth token."""
     kind, value = _channel_reference(reference)
-    token = youtube_oauth.access_token(db)
+    token = youtube_oauth.access_token(db, owner_id)
     params: dict[str, Any] = {"part": "snippet,statistics,contentDetails"}
     if kind == "id":
         params["id"] = value
@@ -107,18 +107,23 @@ def resolve_channel(db: Session, reference: str) -> dict[str, Any]:
     }
 
 
-def track_channel(db: Session, reference: str) -> dict[str, Any]:
+def track_channel(db: Session, reference: str, owner_id: str | None = None) -> dict[str, Any]:
     """Resolve and add a channel, or return the existing tracked record."""
-    details = resolve_channel(db, reference)
-    existing = db.query(models.YouTubeChannel).filter(
+    details = resolve_channel(db, reference, owner_id)
+    existing_query = db.query(models.YouTubeChannel).filter(
         models.YouTubeChannel.channel_url == details["channel_url"]
-    ).first()
+    )
+    existing_query = existing_query.filter(models.YouTubeChannel.owner_id == owner_id if owner_id else models.YouTubeChannel.owner_id.is_(None))
+    existing = existing_query.first()
     if existing is None and details["handle"]:
-        existing = db.query(models.YouTubeChannel).filter(
+        existing_query = db.query(models.YouTubeChannel).filter(
             models.YouTubeChannel.handle == details["handle"]
-        ).first()
+        )
+        existing_query = existing_query.filter(models.YouTubeChannel.owner_id == owner_id if owner_id else models.YouTubeChannel.owner_id.is_(None))
+        existing = existing_query.first()
     if existing is None:
         existing = models.YouTubeChannel(
+            owner_id=owner_id,
             name=details["name"], handle=details["handle"],
             channel_url=details["channel_url"], subscribers=details["subscribers"],
             total_videos=details["total_videos"], total_views=details["total_views"],
@@ -158,12 +163,13 @@ def _request(
     dimensions: str | None = None,
     sort: str | None = None,
     max_results: int | None = None,
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
     if not channel_id:
         raise YouTubeAnalyticsError("A YouTube channel ID is required.")
     if start_date > end_date:
         raise YouTubeAnalyticsError("Start date must be before end date.")
-    token = youtube_oauth.access_token(db)
+    token = youtube_oauth.access_token(db, owner_id)
     params: dict[str, Any] = {
         "ids": f"channel=={channel_id}",
         "startDate": start_date.isoformat(),
@@ -191,11 +197,12 @@ def _period(days: int) -> tuple[date, date]:
     return end_date - timedelta(days=days - 1), end_date
 
 
-def channel_overview(db: Session, channel_id: str, days: int = 28) -> dict[str, Any]:
+def channel_overview(db: Session, channel_id: str, days: int = 28, owner_id: str | None = None) -> dict[str, Any]:
     start_date, end_date = _period(days)
     payload = _request(
         db, channel_id=channel_id, start_date=start_date, end_date=end_date,
         metrics="views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares",
+        owner_id=owner_id,
     )
     data = (_rows(payload) or [{}])[0]
     gained = int(data.get("subscribersGained", 0) or 0)
@@ -216,28 +223,29 @@ def channel_overview(db: Session, channel_id: str, days: int = 28) -> dict[str, 
     }
 
 
-def daily_performance(db: Session, channel_id: str, days: int = 28) -> list[dict[str, Any]]:
+def daily_performance(db: Session, channel_id: str, days: int = 28, owner_id: str | None = None) -> list[dict[str, Any]]:
     start_date, end_date = _period(days)
     payload = _request(
         db, channel_id=channel_id, start_date=start_date, end_date=end_date,
         dimensions="day", metrics="views,estimatedMinutesWatched,subscribersGained,subscribersLost", sort="day",
+        owner_id=owner_id,
     )
     return _rows(payload)
 
 
-def top_videos(db: Session, channel_id: str, days: int = 28, limit: int = 10) -> list[dict[str, Any]]:
+def top_videos(db: Session, channel_id: str, days: int = 28, limit: int = 10, owner_id: str | None = None) -> list[dict[str, Any]]:
     if not 1 <= limit <= 50:
         raise YouTubeAnalyticsError("The video limit must be between 1 and 50.")
     start_date, end_date = _period(days)
     payload = _request(
         db, channel_id=channel_id, start_date=start_date, end_date=end_date,
         dimensions="video", metrics="views,estimatedMinutesWatched,averageViewDuration,likes,comments",
-        sort="-views", max_results=limit,
+        sort="-views", max_results=limit, owner_id=owner_id,
     )
     rows = _rows(payload)
     video_ids = [str(row.get("video")) for row in rows if row.get("video")]
     if video_ids:
-        token = youtube_oauth.access_token(db)
+        token = youtube_oauth.access_token(db, owner_id)
         details = _oauth_get(
             f"{DATA_API_URL}/videos", token,
             part="snippet", id=",".join(video_ids[:50]),
@@ -253,10 +261,10 @@ def top_videos(db: Session, channel_id: str, days: int = 28, limit: int = 10) ->
     return rows
 
 
-def tracked_channel_analytics(db: Session, channel: models.YouTubeChannel, days: int = 28) -> dict[str, Any]:
+def tracked_channel_analytics(db: Session, channel: models.YouTubeChannel, days: int = 28, owner_id: str | None = None) -> dict[str, Any]:
     if not channel.channel_url and not channel.handle:
         raise YouTubeAnalyticsError("Add a YouTube handle or channel URL before requesting private analytics.")
-    details = resolve_channel(db, channel.channel_url or channel.handle)
+    details = resolve_channel(db, channel.channel_url or channel.handle, owner_id)
     # Persist canonical identity so handles remain resolvable and stable on later requests.
     channel.channel_url = details["channel_url"]
     channel.handle = details["handle"] or channel.handle
@@ -266,7 +274,7 @@ def tracked_channel_analytics(db: Session, channel: models.YouTubeChannel, days:
         "channel_id": channel.id,
         "youtube_channel_id": details["youtube_channel_id"],
         "channel_name": channel.name,
-        "overview": channel_overview(db, details["youtube_channel_id"], days),
-        "daily_performance": daily_performance(db, details["youtube_channel_id"], days),
-        "top_videos": top_videos(db, details["youtube_channel_id"], days),
+        "overview": channel_overview(db, details["youtube_channel_id"], days, owner_id),
+        "daily_performance": daily_performance(db, details["youtube_channel_id"], days, owner_id),
+        "top_videos": top_videos(db, details["youtube_channel_id"], days, owner_id=owner_id),
     }

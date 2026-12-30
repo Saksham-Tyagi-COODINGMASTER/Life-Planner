@@ -55,6 +55,7 @@ def _task_post_update(
                 models.Task.recurrence == obj.recurrence,
                 models.Task.due_date == next_due,
                 models.Task.completed.is_(False),
+                models.Task.owner_id == obj.owner_id,
             )
         )
 
@@ -69,6 +70,7 @@ def _task_post_update(
                     recurrence=obj.recurrence,
                     parent_id=obj.parent_id,
                     project_id=obj.project_id,
+                    owner_id=obj.owner_id,
                     completed=False,
                 )
             )
@@ -122,6 +124,7 @@ def _photo_feature(db: Session, obj: models.Photo) -> None:
         db.query(models.Photo).filter(
             models.Photo.month == obj.month,
             models.Photo.id != obj.id,
+            models.Photo.owner_id == obj.owner_id,
         ).update({"featured": False}, synchronize_session=False)
 
 
@@ -149,10 +152,10 @@ def _calendar_post_create(
     obj: models.CalendarEvent,
     _data: dict,
 ) -> None:
-    if not google_calendar.status(db)["connected"]:
+    if not google_calendar.status(db, obj.owner_id)["connected"]:
         return
 
-    obj.external_id = google_calendar.create_event(db, obj)
+    obj.external_id = google_calendar.create_event(db, obj, obj.owner_id)
 
 
 def _calendar_post_update(
@@ -162,9 +165,9 @@ def _calendar_post_update(
     _old: dict,
 ) -> None:
     if obj.external_id:
-        google_calendar.update_event(db, obj)
-    elif google_calendar.status(db)["connected"]:
-        obj.external_id = google_calendar.create_event(db, obj)
+        google_calendar.update_event(db, obj, obj.owner_id)
+    elif google_calendar.status(db, obj.owner_id)["connected"]:
+        obj.external_id = google_calendar.create_event(db, obj, obj.owner_id)
 
 
 def _calendar_pre_delete(
@@ -172,7 +175,7 @@ def _calendar_pre_delete(
     obj: models.CalendarEvent,
 ) -> None:
     if obj.external_id and google_calendar.status(db)["connected"]:
-        google_calendar.delete_event(db, obj)
+        google_calendar.delete_event(db, obj, obj.owner_id)
 
 
 routers = [

@@ -11,7 +11,9 @@ COPY backend/requirements.txt backend/
 RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/app backend/app
 COPY --from=web /web/dist frontend/dist
-# Refuse to start online without a password. Data lives on the mounted disk.
+# Safe default for any exposed container: legacy password auth must be configured.
+# Cloud deployments explicitly override LP_REQUIRE_PASSWORD=0 and enable the
+# verified Supabase account mode only after the staging release gate.
 ENV LP_DATA_DIR=/data LP_REQUIRE_PASSWORD=1
 EXPOSE 8000
 CMD ["sh", "-c", "uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000}"]

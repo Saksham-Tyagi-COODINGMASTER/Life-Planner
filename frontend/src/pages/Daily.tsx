@@ -227,13 +227,19 @@ export default function Daily() {
   };
 
   const toggle = async (task: Task) => {
+    const completed = !task.completed;
+    const previous = tasks.items;
+    // Update the list immediately while the server persists the change.
+    tasks.setItems((items) => items.map((item) => item.id === task.id ? { ...item, completed } : item));
     try {
-      const updated = await tasks.update(task.id, { completed: !task.completed });
+      const updated = await tasks.update(task.id, { completed });
       if (updated.completed && updated.recurrence !== "none") {
+        // Recurring completion creates the next occurrence on the server.
         await tasks.reload();
         toast("Task completed. Next occurrence scheduled.");
       }
     } catch (err) {
+      tasks.setItems(previous);
       toast(errorMessage(err), "error");
     }
   };
