@@ -60,6 +60,9 @@
   }
 }
 
+.lp-loading-orb { color: #fff !important; }
+html[data-theme="light"] .lp-loading-orb { color: #000 !important; }
+
 @layer base {
   html {
     color-scheme: dark;
