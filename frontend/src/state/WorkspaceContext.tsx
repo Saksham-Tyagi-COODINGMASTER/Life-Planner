@@ -52,8 +52,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!authReady) return;
+    if (authRequired && !session) {
+      setWorkspace(null);
+      setProfile(null);
+      setSettings({});
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     void loadAll();
-  }, [loadAll]);
+  }, [authReady, authRequired, session?.access_token, loadAll]);
 
   const refreshWorkspace = useCallback(async () => {
     const [ws, settingRows] = await Promise.all([api.workspace(), api.settings()]);
