@@ -2,11 +2,21 @@ services:
   - type: web
     name: lifetime-planner
     runtime: docker
-    plan: starter          # paid: the free plan cannot keep your data
+    plan: starter
     healthCheckPath: /api/health
     envVars:
+      # Safe default: the existing single-workspace deployment remains password protected.
+      # To switch this service to cloud accounts, set LP_REQUIRE_PASSWORD=0,
+      # remove LP_PASSWORD, and configure all cloud secrets documented in
+      # docs/SUPABASE_STAGING_SETUP.md.
+      - key: LP_REQUIRE_PASSWORD
+        value: "1"
       - key: LP_PASSWORD
-        sync: false        # Render asks you for this; it is never stored in GitHub
+        sync: false
+      - key: LP_CLOUD_AUTH_ENABLED
+        value: "false"
+      - key: LP_CLOUD_RELEASE_APPROVED
+        value: "false"
     disk:
       name: planner-data
       mountPath: /data
