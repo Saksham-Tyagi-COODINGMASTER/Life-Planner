@@ -35,3 +35,41 @@ def test_generic_crud_isolates_accounts(client):
             db.close()
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
+
+def test_profile_settings_media_and_dashboard_are_account_scoped(client, png_bytes):
+    from app.cloud_auth import get_tenant_owner
+    from app.main import app
+
+    user_one = CloudUser(id="11111111-1111-4111-8111-111111111111", email="one@example.test")
+    user_two = CloudUser(id="22222222-2222-4222-8222-222222222222", email="two@example.test")
+    app.dependency_overrides[get_tenant_owner] = lambda: user_one
+    try:
+        profile = client.post("/api/profile", json={"name": "Account One", "timezone": "UTC"})
+        assert profile.status_code == 201, profile.text
+        client.put("/api/settings/theme", json={"value": "violet"})
+        media = client.post("/api/media", files={"file": ("avatar.png", png_bytes, "image/png")})
+        assert media.status_code == 201, media.text
+        media_id = media.json()["id"]
+        assert client.patch("/api/profile", json={"photo_media_id": media_id}).status_code == 200
+        task = client.post("/api/tasks", json={"title": "Private task"})
+        assert task.status_code == 201, task.text
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_two
+        assert client.get("/api/profile").status_code == 404
+        assert client.get("/api/settings").json() == []
+        assert client.get("/api/media").json() == []
+        assert client.get(f"/api/media/{media_id}/file").status_code == 404
+        assert client.delete(f"/api/media/{media_id}").status_code == 404
+        dashboard = client.get("/api/dashboard")
+        assert dashboard.status_code == 200, dashboard.text
+        assert dashboard.json()["profile"] is None
+        assert dashboard.json()["tasks"]["open"] == 0
+        assert client.get("/api/workspace").json()["counts"]["media"] == 0
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_one
+        assert client.get("/api/profile").json()["name"] == "Account One"
+        assert client.get("/api/settings").json()[0]["value"] == "violet"
+        assert client.get("/api/media").json()[0]["id"] == media_id
+        assert client.get("/api/dashboard").json()["tasks"]["open"] == 1
+    finally:
+        app.dependency_overrides.pop(get_tenant_owner, None)
