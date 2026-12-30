@@ -106,14 +106,14 @@ def authorize_url(db: Session, owner_id: str | None = None) -> str:
 def owner_for_state(db: Session, state: str | None) -> str | None:
     if not state or not settings.cloud_auth_enabled:
         return None
-    row = db.scalar(select(models.CloudAppSetting).where(
+    rows = db.scalars(select(models.CloudAppSetting).where(
         models.CloudAppSetting.key == STATE_KEY,
-        models.CloudAppSetting.value == state,
-    ))
-    if row is None or not row.updated_at or row.updated_at < datetime.utcnow() - timedelta(minutes=10):
-        return None
-    return row.owner_id
-
+    )).all()
+    for row in rows:
+        if isinstance(row.value, str) and secrets.compare_digest(row.value, state):
+            if row.updated_at and row.updated_at >= datetime.utcnow() - timedelta(minutes=10):
+                return row.owner_id
+    return None
 
 def exchange_code(db: Session, code: str, state: str, owner_id: str | None = None) -> None:
     if not is_configured():
