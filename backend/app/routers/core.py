@@ -115,14 +115,32 @@ async def delete_media(media_id: int, db: Session = Depends(get_db), owner: Clou
     else: pq = pq.where(models.Photo.owner_id.is_(None)); mq = mq.where(models.Memory.owner_id.is_(None))
     if db.scalar(pq): raise HTTPException(status_code=409, detail="This image is used by a Photo of the Month entry.")
     if any(media_id in (m.media_ids or []) for m in db.scalars(mq).all()): raise HTTPException(status_code=409, detail="This image is used by a World Memory.")
+    object_path = None
+    local_path = None
     if owner:
         if not media.filename.startswith(f"{owner.id}/"):
             raise HTTPException(status_code=404, detail="Media not found.")
-        await delete_private_object(media.filename)
+        object_path = media.filename
     else:
-        path = media_path(media.filename)
-        if path.is_file(): path.unlink()
-    db.delete(media); db.commit()
+        local_path = media_path(media.filename)
+
+    # Commit the metadata deletion first. If the database transaction fails,
+    # the existing file/object remains available instead of leaving a broken row.
+    db.delete(media)
+    db.commit()
+
+    if object_path:
+        try:
+            await delete_private_object(object_path)
+        except Exception:
+            # The object remains private and has no metadata row/API URL. Report
+            # the cleanup state without pretending the workspace delete failed.
+            return Message(message="Media deleted. A private storage object remains for maintenance cleanup.")
+    elif local_path and local_path.is_file():
+        try:
+            local_path.unlink()
+        except OSError:
+            return Message(message="Media deleted. A local file remains for maintenance cleanup.")
     return Message(message="Media deleted")
 
 @router.get("/workspace")
