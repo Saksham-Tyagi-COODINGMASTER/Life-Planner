@@ -40,12 +40,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setReady(true);
       return () => { active = false; };
     }
+    const onExpired = () => setSession(null);
+    window.addEventListener("lp-auth-expired", onExpired);
     void consumeAuthRedirect().catch(() => null).then(() => getAccessToken()).then((token) => {
       if (!active) return;
       setSession(token ? currentSession() : null);
       setReady(true);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.removeEventListener("lp-auth-expired", onExpired);
+    };
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
