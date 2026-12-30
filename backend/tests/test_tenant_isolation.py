@@ -17,6 +17,7 @@ def test_generic_crud_isolates_accounts(client):
         )
         assert client.get("/api/tasks").json() == []
         assert client.get(f"/api/tasks/{task_id}").status_code == 404
+        assert client.post("/api/tasks", json={"title": "cross-tenant child", "parent_id": task_id}).status_code == 404
         assert client.patch(f"/api/tasks/{task_id}", json={"title": "stolen"}).status_code == 404
         assert client.delete(f"/api/tasks/{task_id}").status_code == 404
 
