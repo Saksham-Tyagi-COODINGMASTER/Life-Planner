@@ -461,7 +461,7 @@ input[type="color"].focus-color::-webkit-color-swatch { border: none; border-rad
   .lp-page-loader-column:nth-child(n+4) { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .lp-page-loader { display:none; }
+  .lp-page-loader { transition:none; }
 }
 
 /* High-contrast staggered columns page transition. */
