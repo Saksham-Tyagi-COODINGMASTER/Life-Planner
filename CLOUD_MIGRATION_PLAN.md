@@ -46,7 +46,8 @@
 - [x] Scope generic CRUD list/get/create/update/delete to verified account ownership and validate tenant-owned foreign-key parents.
 - [x] Add cross-account CRUD regression coverage; propagate tenant ownership to recurring tasks and featured-photo updates.
 - [x] Scope core profile/settings/media/workspace paths and dashboard aggregates; add two-account regression coverage.
-- [ ] Scope backup/import/export and Google Calendar/YouTube integration paths; add isolation tests.
+- [x] Scope cloud backup/import/export and safety snapshots to the authenticated account; add two-account export/replace and safety-download tests.
+- [ ] Scope Google Calendar/YouTube integration credentials, callbacks and direct queries to each account; add isolation tests.
 - [x] Add private Supabase Storage upload/download/delete path for cloud media; preserve local filesystem mode. Live bucket provisioning and remote integration tests remain pending.
 - [x] Wire frontend email/password sign-up/sign-in, refresh, protected routes and bearer-token API calls; live Supabase auth testing remains pending.
 - [ ] Account-aware backup/import/export, per-account integration credentials, Vercel deployment and full end-to-end tests.
@@ -106,9 +107,9 @@ The current application is a single-workspace design with globally addressed rec
 
 
 ### Additional fail-closed protection
-- [x] Legacy backup/import/safety-backup endpoints return 503 in cloud-account mode rather than risk cross-account export or destructive replacement.
+- [x] Cloud backup/import/export and safety snapshots are now account-scoped and require a verified account.
 - [x] Legacy integration endpoints (Google Calendar, YouTube and coding-platform sync) return 503 in cloud-account mode until credentials, callbacks, and direct queries are tenant-scoped.
-- [ ] Replace these temporary guards with account-owned backup/import/export and per-account integration credentials before enabling cloud auth.
+- [ ] Replace integration guards with per-account credentials/callbacks and complete the remaining PostgreSQL, uniqueness and end-to-end audits before enabling cloud auth.
 
 
 ### Frontend email/password session foundation
