@@ -3,6 +3,7 @@ from __future__ import annotations
 from urllib.parse import parse_qs, urlparse
 
 from app.config import settings
+from cryptography.fernet import Fernet
 from app.database import SessionLocal
 from app.services import youtube_analytics, youtube_oauth
 
@@ -11,6 +12,7 @@ def test_youtube_oauth_and_tracked_channels_are_account_scoped(monkeypatch):
     user_one = "11111111-1111-4111-8111-111111111111"
     user_two = "22222222-2222-4222-8222-222222222222"
     monkeypatch.setattr(settings, "cloud_auth_enabled", True)
+    monkeypatch.setattr(settings, "integration_encryption_key", Fernet.generate_key().decode())
     monkeypatch.setattr(settings, "google_client_id", "test-client")
     monkeypatch.setattr(settings, "google_client_secret", "test-secret")
     monkeypatch.setattr(settings, "youtube_redirect_uri", "https://planner.test/api/integrations/youtube/callback")
