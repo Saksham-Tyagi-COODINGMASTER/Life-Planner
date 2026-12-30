@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setReady(true);
       return () => { active = false; };
     }
-    void getAccessToken().then((token) => {
+    void consumeAuthRedirect().catch(() => null).then(() => getAccessToken()).then((token) => {
       if (!active) return;
       setSession(token ? currentSession() : null);
       setReady(true);
