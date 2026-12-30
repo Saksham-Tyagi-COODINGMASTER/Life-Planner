@@ -156,3 +156,26 @@ def test_cloud_media_uses_private_storage_and_enforces_owner(client, png_bytes, 
         assert not stored
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
+
+def test_tenants_can_reuse_daily_reflection_coding_and_budget_unique_values(client):
+    user_one = CloudUser(id="11111111-1111-4111-8111-111111111111", email="one@example.test")
+    user_two = CloudUser(id="22222222-2222-4222-8222-222222222222", email="two@example.test")
+
+    payloads = [
+        ("/api/daily-notes", {"date": "2026-12-30", "content": "private note"}),
+        ("/api/reflections", {"kind": "monthly", "period": "2026-12", "content": "private reflection"}),
+        ("/api/coding-profiles", {"platform": "leetcode", "handle": "private-handle"}),
+        ("/api/budgets", {"category": "Food", "month": "2026-12", "limit_amount": 300}),
+    ]
+    app.dependency_overrides[get_tenant_owner] = lambda: user_one
+    try:
+        for path, payload in payloads:
+            response = client.post(path, json=payload)
+            assert response.status_code == 201, f"{path}: {response.text}"
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_two
+        for path, payload in payloads:
+            response = client.post(path, json=payload)
+            assert response.status_code == 201, f"{path}: {response.text}"
+    finally:
+        app.dependency_overrides.pop(get_tenant_owner, None)
