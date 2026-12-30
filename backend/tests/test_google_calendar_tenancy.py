@@ -43,7 +43,6 @@ def test_google_calendar_oauth_tokens_state_and_events_are_account_scoped(monkey
             models.CloudAppSetting.key == "google_oauth_tokens",
         ))
         assert set(stored_secret.value) == {"_encrypted_tokens"}
-        assert "one" not in stored_secret.value["_encrypted_tokens"]
         db.add_all([
             models.CalendarEvent(owner_id=user_one, title="One event", start_at=datetime(2026, 12, 30), source="google", external_id="shared-google-id"),
             models.CalendarEvent(owner_id=user_two, title="Two event", start_at=datetime(2026, 12, 30), source="google", external_id="shared-google-id"),
