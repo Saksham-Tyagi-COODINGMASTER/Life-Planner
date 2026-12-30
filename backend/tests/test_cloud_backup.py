@@ -6,6 +6,7 @@ import zipfile
 from app import models
 from app.cloud_auth import CloudUser, get_tenant_owner
 from app.main import app
+from app.database import SessionLocal
 
 
 def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(client, png_bytes, monkeypatch):
@@ -47,6 +48,12 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         media = client.post("/api/media", files={"file": ("one.png", png_bytes, "image/png")})
         assert media.status_code == 201, media.text
         assert client.patch("/api/profile", json={"photo_media_id": media.json()["id"]}).status_code == 200
+        db = SessionLocal()
+        try:
+            db.add(models.CloudAppSetting(owner_id=user_one.id, key="google_oauth_tokens", value={"_encrypted_tokens": "one-secret"}))
+            db.commit()
+        finally:
+            db.close()
 
         exported = client.get("/api/backup/export")
         assert exported.status_code == 200, exported.text
@@ -55,10 +62,17 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         assert [row["title"] for row in parsed.data["tasks"]] == ["One's parent", "One's child"]
         assert len(parsed.files) == 1
         assert next(iter(parsed.files.values())) == png_bytes
+        assert "google_oauth_tokens" not in {row["key"] for row in parsed.data["app_settings"]}
 
         app.dependency_overrides[get_tenant_owner] = lambda: user_two
         assert client.post("/api/profile", json={"name": "Account Two", "timezone": "UTC"}).status_code == 201
         assert client.post("/api/tasks", json={"title": "Two's old task"}).status_code == 201
+        db = SessionLocal()
+        try:
+            db.add(models.CloudAppSetting(owner_id=user_two.id, key="youtube_oauth_tokens", value={"_encrypted_tokens": "two-secret"}))
+            db.commit()
+        finally:
+            db.close()
 
         imported = client.post(
             "/api/backup/import",
@@ -79,6 +93,16 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         assert len(imported_media) == 1
         assert imported_media[0]["filename"].startswith(f"{user_two.id}/")
         assert client.get(f"/api/media/{imported_media[0]['id']}/file").content == png_bytes
+        db = SessionLocal()
+        try:
+            from sqlalchemy import select
+            preserved = db.scalar(select(models.CloudAppSetting).where(
+                models.CloudAppSetting.owner_id == user_two.id,
+                models.CloudAppSetting.key == "youtube_oauth_tokens",
+            ))
+            assert preserved.value == {"_encrypted_tokens": "two-secret"}
+        finally:
+            db.close()
 
         snapshots = client.get("/api/backup/safety-backups").json()
         assert len(snapshots) == 1
