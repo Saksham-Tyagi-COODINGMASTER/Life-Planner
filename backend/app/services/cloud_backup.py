@@ -22,7 +22,9 @@ from .. import models
 from ..config import settings
 from ..services.backup import BackupError, TABLE_SPECS, SPEC_BY_NAME, _iso, _row_to_dict, _sha256
 PRIVATE_CLOUD_SETTING_KEYS = {
-    "google_oauth_tokens", "google_oauth_state",
+    # Provider credentials and OAuth state are server-encrypted or short-lived;
+    # they must never enter portable planner ZIPs and survive replace imports.
+    "google_tokens", "google_oauth_tokens", "google_oauth_state",
     "google_calendar_sync_token", "google_calendar_sync_version",
     "youtube_oauth_tokens", "youtube_oauth_state",
 }
