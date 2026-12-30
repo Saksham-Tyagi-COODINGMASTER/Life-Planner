@@ -11,9 +11,11 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Index,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -83,9 +85,13 @@ class Task(Base):
 
 class DailyNote(Base):
     __tablename__ = "daily_notes"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "date", name="uq_daily_note_owner_date"),
+        Index("uq_daily_notes_local_date", "date", unique=True, sqlite_where=text("owner_id IS NULL"), postgresql_where=text("owner_id IS NULL")),
+    )
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    date: Mapped[date] = mapped_column(Date, unique=True, nullable=False)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
     content: Mapped[str] = mapped_column(Text, default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -119,7 +125,10 @@ class Milestone(Base):
 class Reflection(Base):
     __tablename__ = "reflections"
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
-    __table_args__ = (UniqueConstraint("kind", "period", name="uq_reflection_period"),)
+    __table_args__ = (
+        UniqueConstraint("owner_id", "kind", "period", name="uq_reflection_owner_period"),
+        Index("uq_reflections_local_period", "kind", "period", unique=True, sqlite_where=text("owner_id IS NULL"), postgresql_where=text("owner_id IS NULL")),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     period: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -195,9 +204,13 @@ class StudySession(Base):
 
 class CodingProfile(Base):
     __tablename__ = "coding_profiles"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "platform", name="uq_coding_profile_owner_platform"),
+        Index("uq_coding_profiles_local_platform", "platform", unique=True, sqlite_where=text("owner_id IS NULL"), postgresql_where=text("owner_id IS NULL")),
+    )
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    platform: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
+    platform: Mapped[str] = mapped_column(String(30), nullable=False)
     handle: Mapped[str] = mapped_column(String(100), default="", nullable=False)
     auto_sync: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_sync: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -305,7 +318,10 @@ class Transaction(Base):
 class Budget(Base):
     __tablename__ = "budgets"
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
-    __table_args__ = (UniqueConstraint("category", "month", name="uq_budget_category_month"),)
+    __table_args__ = (
+        UniqueConstraint("owner_id", "category", "month", name="uq_budget_owner_category_month"),
+        Index("uq_budgets_local_category_month", "category", "month", unique=True, sqlite_where=text("owner_id IS NULL"), postgresql_where=text("owner_id IS NULL")),
+    )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     category: Mapped[str] = mapped_column(String(80), nullable=False)
     month: Mapped[str] = mapped_column(String(7), nullable=False)
