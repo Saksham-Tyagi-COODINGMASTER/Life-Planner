@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ThemeToggle } from "../components/effects";
 import { useWorkspace } from "../state/WorkspaceContext";
+import { useAuth } from "../state/AuthContext";
 
 const CHAPTERS: Array<{ id: string; name: string; headline: string; about: string; items: Array<[string, string]> }> = [
   { id: "overview", name: "Overview", headline: "See where you stand.", about: "The home screen. Today’s tasks, deadlines, goals, projects and coming events sit together, so you know what to do next.", items: [
@@ -61,7 +62,7 @@ export default function Landing() {
   const big = useRef<HTMLDivElement | null>(null);
   const openLink = useRef<HTMLAnchorElement | null>(null);
   const items = useRef<Array<HTMLButtonElement | null>>([]);
-  const target = (id: string) => (returning ? ROUTES[id] : "/onboarding");
+  const target = (id: string) => (returning ? ROUTES[id] : startPath);
 
   const show = (i: number) => {
     from.current = items.current[i]?.getBoundingClientRect() ?? null;
@@ -100,7 +101,7 @@ export default function Landing() {
         <p className="text-[15px] font-bold tracking-tight text-ink-50">Lifetime Planner</p>
         <div className="flex items-center gap-3">
           <ThemeToggle />
-          <Link to={returning ? "/app" : "/onboarding"} className="btn-primary rounded-full">{returning ? "Open my planner" : "Get started"}</Link>
+          {required && !session && <Link to="/login" className="text-xs font-semibold text-ink-400 hover:text-ink-50">Sign in</Link>}\n          <Link to={returning ? "/app" : startPath} className="btn-primary rounded-full">{returning ? "Open my planner" : required ? "Create account" : "Get started"}</Link>
         </div>
       </header>
 
@@ -115,7 +116,7 @@ export default function Landing() {
                   <Cover c={c} i={a + n} />
                 </button>
                 <span className="lp-slot-actions">
-                  {returning && <Link to={target(c.id)} tabIndex={chosen ? -1 : 0}>Open</Link>}
+                  {(returning || required) && <Link to={target(c.id)} tabIndex={chosen ? -1 : 0}>{returning ? "Open" : "Get started"}</Link>}
                   <button type="button" onClick={() => show(a + n)} tabIndex={-1}>Details</button>
                 </span>
               </div>
@@ -146,7 +147,7 @@ export default function Landing() {
           <div className="lp-detail-cover" onClick={(e) => e.stopPropagation()}>
             <div ref={big} className="w-full origin-top-left"><Cover key={chosen.id} c={chosen} i={open} /></div>
             <div className="flex gap-3">
-              {returning && <Link ref={openLink} to={target(chosen.id)} className="lp-pill">Open</Link>}
+              {(returning || required) && <Link ref={openLink} to={target(chosen.id)} className="lp-pill">{returning ? "Open" : "Get started"}</Link>}
               <button type="button" onClick={close} className="lp-pill">Back to shelf</button>
             </div>
           </div>
