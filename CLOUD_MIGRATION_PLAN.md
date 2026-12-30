@@ -47,7 +47,9 @@
 - [x] Add cross-account CRUD regression coverage; propagate tenant ownership to recurring tasks and featured-photo updates.
 - [x] Scope core profile/settings/media/workspace paths and dashboard aggregates; add two-account regression coverage.
 - [ ] Scope backup/import/export and Google Calendar/YouTube integration paths; add isolation tests.
-- [ ] Cloud media storage, account-aware backup/import, frontend authentication, Vercel deployment, and end-to-end tests.
+- [x] Add private Supabase Storage upload/download/delete path for cloud media; preserve local filesystem mode. Live bucket provisioning and remote integration tests remain pending.
+- [x] Wire frontend email/password sign-up/sign-in, refresh, protected routes and bearer-token API calls; live Supabase auth testing remains pending.
+- [ ] Account-aware backup/import/export, per-account integration credentials, Vercel deployment and full end-to-end tests.
 
 The changes above are still a foundation, not a deployable multi-user release. The GitHub Actions backend regression suite has passed for the latest core/dashboard isolation changes; frontend typecheck has passed and its production build is running. No live PostgreSQL/Supabase project has been exercised. Backup/import/export and integration routes, private object storage, frontend email/password sessions, PostgreSQL compatibility and complete tenant-aware uniqueness constraints remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
 
@@ -111,3 +113,7 @@ The current application is a single-workspace design with globally addressed rec
 
 ### Frontend email/password session foundation
 The React client now includes Supabase email/password sign-up and sign-in through the Supabase Auth REST endpoints (no Google account login), refresh-token handling, authenticated API bearer headers, protected planner/onboarding routes, a sign-out control, and a cloud-aware landing page. Setting `VITE_API_BASE_URL` automatically requires cloud sign-in; configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Vercel environment variables. This is client wiring only: it has not been validated against a live Supabase project, and cloud auth must remain disabled until all remaining backend ownership and private-media requirements are complete.
+
+
+### Private cloud media storage
+Cloud-account media now uses a private Supabase Storage bucket via backend-only service-role credentials. Objects are namespaced by the verified Auth user UUID, metadata is owner-scoped, and file download is proxied through the API after ownership validation. Local-mode files remain on disk. Required backend environment: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` (private bucket; default name `planner-media`). The frontend receives only the Supabase anon key, never the service-role key. The implementation is not live-verified until a Supabase project and private bucket are provisioned.
