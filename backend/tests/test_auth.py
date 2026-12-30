@@ -43,6 +43,7 @@ def _configure_valid_cloud_auth(monkeypatch):
     from cryptography.fernet import Fernet
 
     monkeypatch.setattr(settings, "cloud_auth_enabled", True)
+    monkeypatch.setattr(settings, "cloud_release_approved", True)
     monkeypatch.setattr(settings, "_database_url", "postgresql+psycopg://planner:secret@db.example.test:5432/planner?sslmode=require")
     monkeypatch.setattr(settings, "supabase_url", "https://project.example.supabase.co")
     monkeypatch.setattr(settings, "public_url", "https://api.example.test")
@@ -86,4 +87,11 @@ def test_cloud_auth_startup_requires_non_local_frontend_origin(monkeypatch):
     _configure_valid_cloud_auth(monkeypatch)
     monkeypatch.setattr(settings, "cors_origins", ["http://localhost:5173"])
     with pytest.raises(RuntimeError, match="HTTPS Vercel"):
+        check_password_settings()
+
+
+def test_cloud_auth_requires_explicit_release_approval(monkeypatch):
+    _configure_valid_cloud_auth(monkeypatch)
+    monkeypatch.setattr(settings, "cloud_release_approved", False)
+    with pytest.raises(RuntimeError, match="release-gated"):
         check_password_settings()
