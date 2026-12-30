@@ -163,7 +163,7 @@ export default function Photos() {
 
   // The wall needs both records and media metadata. Don't mount it half-loaded:
   // that can briefly produce an empty/broken gallery on direct navigation.
-  if ((photos.loading || mediaList.loading) && photos.items.length === 0) {
+  if ((photos.loading && photos.items.length === 0) || (mediaList.loading && mediaList.items.length === 0)) {
     return <PageLoader label="Loading your gallery…" />;
   }
   const loadError = photos.error || mediaList.error;
