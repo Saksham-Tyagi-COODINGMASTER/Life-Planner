@@ -260,9 +260,16 @@ export function PageLoader(_props: { label?: string } = {}) {
       if (!source || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const overlay = source.cloneNode(true) as HTMLDivElement;
       overlay.removeAttribute("data-react-page-loader");
+      // The solid loading backdrop must leave with the curtain, otherwise it
+      // exposes a blank dark screen after the columns have moved away.
+      overlay.style.background = "transparent";
       document.body.appendChild(overlay);
       const columns = [...overlay.querySelectorAll<HTMLElement>(".lp-page-loader-column")];
       columns.forEach((column, index) => {
+        // Remove the entrance animation copied from the live loader so it
+        // cannot compete with the exit animation.
+        column.style.animation = "none";
+        column.style.transform = "translate3d(0,0,0)";
         column.animate(
           [{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(0,-110%,0)" }],
           { duration: 760, delay: index * 90, easing: "cubic-bezier(.76,0,.24,1)", fill: "forwards" },
