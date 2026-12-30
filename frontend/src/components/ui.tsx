@@ -460,10 +460,21 @@ function loadPrivateImage(src: string, ownerId: string): Promise<string> {
   if (cached) return cached;
 
   const request = (async () => {
-    const token = await getAccessToken();
-    const headers = new Headers();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    const response = await fetch(src, { headers });
+    const requestWithToken = async (token: string | null) => {
+      const headers = new Headers();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      return fetch(src, { headers, cache: "no-store" });
+    };
+
+    let token = await getAccessToken();
+    let response = await requestWithToken(token);
+
+    // A token can be revoked or expire server-side before the local expiry time.
+    // Refresh once on 401, then retry the private image request with the new token.
+    if (response.status === 401) {
+      token = await getAccessToken(true);
+      if (token) response = await requestWithToken(token);
+    }
     if (!response.ok) throw new Error(`Image request failed (${response.status})`);
     return URL.createObjectURL(await response.blob());
   })();
