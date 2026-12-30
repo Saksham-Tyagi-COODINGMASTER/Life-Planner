@@ -31,7 +31,7 @@ The current frontend sends the confirmation redirect to the configured Supabase 
 5. Restrict allowed MIME types to JPEG, PNG, WebP, GIF, MP4 and WebM.
 6. Do not create public read policies or expose object URLs in the frontend.
 
-Cloud media requests go through FastAPI. FastAPI first verifies the Supabase access token and owner-scoped media row, then accesses Storage with the server-only service-role key. Objects are stored under `<auth-user-uuid>/<random-filename>`. The service-role key bypasses Storage RLS, so its protection depends on keeping it server-side and on the API's owner checks.
+Cloud media requests go through FastAPI. FastAPI first verifies the Supabase access token and owner-scoped media row, then accesses Storage with the server-only service-role key. Objects are stored under `<auth-user-uuid>/<random-filename>`. The service-role key bypasses Storage RLS, so its protection depends on keeping it server-side and on the API's owner checks. OAuth refresh/access tokens for Google Calendar and YouTube are encrypted with `LP_INTEGRATION_ENCRYPTION_KEY` before they are stored in account settings. Keep this key stable across restarts/deployments; rotating it requires an explicit token re-encryption procedure.
 
 ## 4. Configure the FastAPI host
 
@@ -40,6 +40,7 @@ Set these as encrypted/server-only environment variables on the API host:
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SUPABASE_STORAGE_BUCKET=planner-media`
+- `LP_INTEGRATION_ENCRYPTION_KEY` (Fernet key generated with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`; keep it stable and server-only)
 - `SUPABASE_JWT_ISSUER`
 - `LP_DATABASE_URL` (managed PostgreSQL URL)
 - `LP_CORS_ORIGINS` (exact Vercel origins)
