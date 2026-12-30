@@ -27,8 +27,7 @@ app = FastAPI(
     version=settings.app_version,
     description=(
         "Local-first personal life management API. Local deployments use SQLite. "
-        "Multi-account cloud mode remains disabled until account ownership is enforced "
-        "across every data route and media operation."
+        "Cloud-account mode requires verified Supabase sessions and tenant-scoped data access."
     ),
     lifespan=lifespan,
 )
@@ -51,7 +50,7 @@ def health():
         "app": settings.app_name,
         "version": settings.app_version,
         "schema_version": current_version(),
-        "cloud_accounts_enabled": False,
+        "cloud_accounts_enabled": settings.cloud_auth_enabled,
     }
 
 
