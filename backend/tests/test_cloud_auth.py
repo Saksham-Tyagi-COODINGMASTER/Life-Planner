@@ -99,3 +99,17 @@ def test_signed_supabase_access_token_rejects_wrong_issuer_and_subject(monkeypat
     with pytest.raises(HTTPException) as error:
         verify_access_token(invalid_subject)
     assert error.value.status_code == 401
+
+
+def test_cloud_mode_uses_bearer_auth_not_legacy_basic(client, monkeypatch):
+    monkeypatch.setattr(settings, "cloud_auth_enabled", True)
+    monkeypatch.setattr(settings, "password", "")
+    monkeypatch.setattr(settings, "require_password", False)
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["cloud_accounts_enabled"] is True
+
+    response = client.get("/api/workspace", auth=("admin", "correct-horse-battery"))
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Sign in is required."
