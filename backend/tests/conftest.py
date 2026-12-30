@@ -34,6 +34,7 @@ def clear_workspace() -> None:
     try:
         db.execute(delete(models.CloudProfile))
         db.execute(delete(models.CloudAppSetting))
+        db.execute(delete(models.CloudSafetyBackup))
         for spec in reversed(TABLE_SPECS):
             if spec.name == "exercises":
                 continue  # the seeded exercise library stays available
