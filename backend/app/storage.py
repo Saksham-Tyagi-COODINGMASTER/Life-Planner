@@ -1,7 +1,8 @@
 """Private Supabase Storage operations for account-owned media.
 
-The service-role key is server-only. Objects are stored under immutable
-Supabase Auth user IDs and are never exposed through public bucket URLs.
+The server-side Supabase secret API key is sent only in the apikey header.
+Objects are stored under immutable Supabase Auth user IDs and are never
+exposed through public bucket URLs.
 """
 from __future__ import annotations
 
@@ -23,10 +24,10 @@ def _headers(content_type: str | None = None) -> dict[str, str]:
             status_code=503,
             detail="Private cloud media storage is not configured. Set the server-side Supabase Storage credentials.",
         )
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-    }
+    # Supabase's modern sb_secret_* API keys are opaque API keys, not JWTs.
+    # Sending one as Authorization: Bearer makes Supabase attempt JWT parsing
+    # and reject the request. The apikey header is the correct server-key path.
+    headers = {"apikey": settings.supabase_service_role_key}
     if content_type:
         headers["Content-Type"] = content_type
     return headers
@@ -47,7 +48,6 @@ async def upload_private_object(object_path: str, data: bytes, content_type: str
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="Private media storage could not be reached.") from exc
     if response.status_code not in (200, 201):
-        # Do not expose storage response bodies, which may contain internal details.
         raise HTTPException(status_code=502, detail="Private media storage rejected the upload.")
 
 
@@ -66,8 +66,6 @@ async def download_private_object(object_path: str) -> bytes:
 
 async def delete_private_object(object_path: str) -> None:
     headers = _headers()
-    # Supabase's object DELETE endpoint accepts the bucket and object path
-    # separately; the bucket is encoded in the route and the path in JSON.
     bucket = quote(settings.supabase_storage_bucket, safe="")
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -81,6 +79,7 @@ async def delete_private_object(object_path: str) -> None:
         raise HTTPException(status_code=502, detail="Private media storage could not be reached.") from exc
     if response.status_code not in (200, 204):
         raise HTTPException(status_code=502, detail="Private media storage could not delete this file.")
+
 
 def upload_private_object_sync(object_path: str, data: bytes, content_type: str) -> None:
     headers = _headers(content_type)
