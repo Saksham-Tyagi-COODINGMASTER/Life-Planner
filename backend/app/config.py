@@ -1,4 +1,3 @@
-
 """Runtime configuration. All paths are resolved once at import time."""
 from __future__ import annotations
 
@@ -6,6 +5,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = BACKEND_DIR.parent
@@ -52,41 +52,46 @@ class Settings:
             )
         ).resolve()
 
-        # Render sets RENDER_EXTERNAL_URL to the service's public address.
         self.public_url = (
             os.environ.get("LP_PUBLIC_URL")
             or os.environ.get("RENDER_EXTERNAL_URL")
             or "http://127.0.0.1:8000"
         ).rstrip("/")
 
-        # Sign-in for a planner reachable over a network. Empty means no password.
+        # Legacy single-workspace password mode. Cloud accounts use verified
+        # Supabase access tokens instead; these modes must never be mixed.
         self.username = os.environ.get("LP_USERNAME", "admin")
         self.password = os.environ.get("LP_PASSWORD", "")
         self.require_password = _bool(os.environ.get("LP_REQUIRE_PASSWORD"))
 
-        # Shared Google OAuth client credentials.
-        self.google_client_id = os.environ.get(
-            "GOOGLE_CLIENT_ID", ""
-        ).strip()
-        self.google_client_secret = os.environ.get(
-            "GOOGLE_CLIENT_SECRET", ""
-        ).strip()
+        # Managed PostgreSQL is opt-in. An unset URL preserves local SQLite.
+        self._database_url = os.environ.get("LP_DATABASE_URL", "").strip()
+        if self._database_url.startswith("postgres://"):
+            self._database_url = "postgresql+psycopg://" + self._database_url[len("postgres://"):]
+        elif self._database_url.startswith("postgresql://"):
+            self._database_url = "postgresql+psycopg://" + self._database_url[len("postgresql://"):]
+        if self._database_url:
+            parsed = make_url(self._database_url)
+            if parsed.drivername not in {"postgresql+psycopg", "postgresql"}:
+                raise RuntimeError("LP_DATABASE_URL must use PostgreSQL.")
+        self.supabase_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+        self.supabase_jwt_issuer = (
+            os.environ.get("SUPABASE_JWT_ISSUER", "").strip()
+            or (f"{self.supabase_url}/auth/v1" if self.supabase_url else "")
+        )
+        self.cloud_auth_enabled = _bool(os.environ.get("LP_CLOUD_AUTH_ENABLED"))
 
-        # Independent redirect URIs for each integration.
+        self.google_client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+        self.google_client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
         self.google_redirect_uri = os.environ.get(
             "GOOGLE_REDIRECT_URI",
             f"{self.public_url}/api/integrations/google/callback",
         ).strip()
-
         self.youtube_redirect_uri = os.environ.get(
             "YOUTUBE_REDIRECT_URI",
             f"{self.public_url}/api/integrations/youtube/callback",
         ).strip()
-
-        # Optional public YouTube Data API key.
-        self.youtube_api_key = os.environ.get(
-            "YOUTUBE_API_KEY", ""
-        ).strip()
+        self.youtube_api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
 
         self.allowed_image_types = {
             "image/jpeg": ".jpg",
@@ -94,7 +99,6 @@ class Settings:
             "image/webp": ".webp",
             "image/gif": ".gif",
         }
-
         self.allowed_video_types = {
             "video/mp4": ".mp4",
             "video/webm": ".webm",
@@ -114,12 +118,16 @@ class Settings:
 
     @property
     def database_url(self) -> str:
-        return f"sqlite:///{self.db_path}"
+        return self._database_url or f"sqlite:///{self.db_path}"
+
+    @property
+    def is_postgres(self) -> bool:
+        return self.database_url.startswith(("postgresql://", "postgresql+"))
 
     def ensure_dirs(self) -> None:
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.media_dir.mkdir(parents=True, exist_ok=True)
-        self.safety_backup_dir.mkdir(parents=True, exist_ok=True)
-
-
-settings = Settings()
+        # Cloud media will be moved to object storage in a later phase. Do not
+        # create local data directories when the deployment uses PostgreSQL.
+        if not self.is_postgres:
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            self.media_dir.mkdir(parents=True, exist_ok=True)
+            self.safety_backup_dir.mkdir(parents=True, exist_ok=True)
