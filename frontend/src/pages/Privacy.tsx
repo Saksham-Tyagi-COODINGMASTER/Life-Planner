@@ -70,7 +70,7 @@ export default function Privacy() {
         <div className="flex items-center gap-2 text-accent-bright"><Mail size={18}/><span className="text-xs font-bold uppercase tracking-[0.16em]">Contact</span></div>
         <h2 className="mt-3 text-2xl font-semibold text-white">Questions about your privacy?</h2>
         <p className="mt-2 text-sm leading-6 text-ink-300">For privacy questions, access or deletion requests, contact the Lifetime Planner team:</p>
-        <p className="mt-3 text-sm font-semibold text-white">[Add your public support email before publishing]</p>
+        <a className="mt-3 inline-block text-sm font-semibold text-accent-bright underline underline-offset-4" href="mailto:saksham777771@gmail.com">saksham777771@gmail.com</a>
       </section>
       <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-500">
         <span>© {new Date().getFullYear()} Lifetime Planner</span>
