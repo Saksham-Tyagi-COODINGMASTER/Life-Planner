@@ -182,13 +182,14 @@ def _m007_owner_scoped_uniqueness(target: Engine) -> None:
                 continue
             table = Base.metadata.tables[table_name]
             backup_name = f"{table_name}_m007_backup"
+            columns = ", ".join(column.name for column in table.columns)
+            # Keep the rebuild atomic: if any DDL/copy step fails, SQLite rolls
+            # back to the original table and the migration can be retried safely.
             with target.begin() as conn:
                 conn.execute(text(f"DROP TABLE IF EXISTS {backup_name}"))
                 conn.execute(text(f"CREATE TABLE {backup_name} AS SELECT * FROM {table_name}"))
                 conn.execute(text(f"DROP TABLE {table_name}"))
-            table.create(bind=target, checkfirst=False)
-            columns = ", ".join(column.name for column in table.columns)
-            with target.begin() as conn:
+                table.create(bind=conn, checkfirst=False)
                 conn.execute(text(
                     f"INSERT INTO {table_name} ({columns}) SELECT {columns} FROM {backup_name}"
                 ))
