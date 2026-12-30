@@ -119,10 +119,10 @@ export function clearSession() {
 
 let refreshInFlight: Promise<AuthSession | null> | null = null;
 
-export async function getAccessToken(): Promise<string | null> {
+export async function getAccessToken(forceRefresh = false): Promise<string | null> {
   const session = readSession();
   if (!session) return null;
-  if (session.expires_at > Math.floor(Date.now() / 1000) + 60) return session.access_token;
+  if (!forceRefresh && session.expires_at > Math.floor(Date.now() / 1000) + 60) return session.access_token;
   refreshInFlight ??= (async () => {
     try {
       const payload = await authRequest("token?grant_type=refresh_token", { refresh_token: session.refresh_token });
