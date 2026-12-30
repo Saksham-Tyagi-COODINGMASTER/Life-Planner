@@ -77,8 +77,8 @@ Google Calendar and YouTube are optional product integrations, not account login
 - Generic CRUD routes now use a verified tenant dependency when cloud auth is enabled; local mode continues to query ownerless (`NULL`) rows.
 - Cross-account tests now cover generic task CRUD plus core profile/settings/media and dashboard/workspace isolation. Test teardown also clears the new cloud profile/settings tables to keep repeated runs deterministic. Backup and integration routes are not yet tenant-isolated.
 - PostgreSQL compatibility has not been proven for all model types, migrations or queries.
-- No cloud object storage is configured.
-- No email/password UI or session refresh exists.
+- Private Supabase Storage code is present but has not been verified against a provisioned live bucket.
+- Frontend email/password sign-in and refresh code is present but has not been verified against a live Supabase Auth project.
 - Do not set `LP_CLOUD_AUTH_ENABLED=true` or deploy this branch as a multi-user service yet.
 
 
