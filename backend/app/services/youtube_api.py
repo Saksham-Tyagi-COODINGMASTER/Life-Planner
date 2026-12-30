@@ -108,6 +108,7 @@ def sync_channel(db: Session, channel: models.YouTubeChannel) -> dict[str, Any]:
                     select(models.YouTubeVideo).where(
                         models.YouTubeVideo.channel_id == channel.id,
                         models.YouTubeVideo.external_id.is_not(None),
+                        models.YouTubeVideo.owner_id == channel.owner_id if channel.owner_id else models.YouTubeVideo.owner_id.is_(None),
                     )
                 ).all()
             }
@@ -117,6 +118,7 @@ def sync_channel(db: Session, channel: models.YouTubeChannel) -> dict[str, Any]:
                     select(models.YouTubeVideo).where(
                         models.YouTubeVideo.channel_id != channel.id,
                         models.YouTubeVideo.external_id.in_(video_ids),
+                        models.YouTubeVideo.owner_id == channel.owner_id if channel.owner_id else models.YouTubeVideo.owner_id.is_(None),
                     )
                 ).all()
             }
@@ -139,7 +141,7 @@ def sync_channel(db: Session, channel: models.YouTubeChannel) -> dict[str, Any]:
                     continue
                 row = existing.get(vid)
                 if row is None:
-                    db.add(models.YouTubeVideo(external_id=vid, **values))
+                    db.add(models.YouTubeVideo(owner_id=channel.owner_id, external_id=vid, **values))
                     added += 1
                 else:
                     for key, value in values.items():
