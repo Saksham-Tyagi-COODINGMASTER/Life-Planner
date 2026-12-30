@@ -56,7 +56,7 @@ def check_password_settings() -> None:
             Fernet(settings.integration_encryption_key.encode("ascii"))
         except (ValueError, UnicodeEncodeError, InvalidToken) as exc:
             raise RuntimeError("LP_INTEGRATION_ENCRYPTION_KEY must be a valid Fernet key.") from exc
-        if not any(not origin.startswith(("http://localhost", "http://127.0.0.1")) for origin in settings.cors_origins):
+        if not any(urlsplit(origin).scheme == "https" and bool(urlsplit(origin).netloc) for origin in settings.cors_origins):
             raise RuntimeError("Set LP_CORS_ORIGINS to include your HTTPS Vercel app origin before enabling cloud accounts.")
         return
     if settings.require_password and not settings.password:
