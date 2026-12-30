@@ -7,6 +7,7 @@ import pytest
 
 from app import models
 from app.config import settings
+from cryptography.fernet import Fernet
 from app.database import SessionLocal
 from app.services import google_calendar
 
@@ -15,6 +16,7 @@ def test_google_calendar_oauth_tokens_state_and_events_are_account_scoped(monkey
     user_one = "11111111-1111-4111-8111-111111111111"
     user_two = "22222222-2222-4222-8222-222222222222"
     monkeypatch.setattr(settings, "cloud_auth_enabled", True)
+    monkeypatch.setattr(settings, "integration_encryption_key", Fernet.generate_key().decode())
     monkeypatch.setattr(settings, "google_client_id", "test-client")
     monkeypatch.setattr(settings, "google_client_secret", "test-secret")
     monkeypatch.setattr(settings, "google_redirect_uri", "https://planner.test/api/integrations/google/callback")
