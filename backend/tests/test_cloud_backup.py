@@ -48,6 +48,8 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         media = client.post("/api/media", files={"file": ("one.png", png_bytes, "image/png")})
         assert media.status_code == 201, media.text
         assert client.patch("/api/profile", json={"photo_media_id": media.json()["id"]}).status_code == 200
+        exercise = client.post("/api/exercises", json={"name": "Account Custom Lift", "muscle_group": "Legs", "equipment": "Bodyweight"})
+        assert exercise.status_code == 201, exercise.text
         db = SessionLocal()
         try:
             db.add(models.CloudAppSetting(owner_id=user_one.id, key="google_tokens", value={"_encrypted_tokens": "one-secret"}))
@@ -67,6 +69,8 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         app.dependency_overrides[get_tenant_owner] = lambda: user_two
         assert client.post("/api/profile", json={"name": "Account Two", "timezone": "UTC"}).status_code == 201
         assert client.post("/api/tasks", json={"title": "Two's old task"}).status_code == 201
+        old_exercise = client.post("/api/exercises", json={"name": "Account Custom Lift", "muscle_group": "Legs", "equipment": "Bodyweight"})
+        assert old_exercise.status_code == 201, old_exercise.text
         db = SessionLocal()
         try:
             db.add(models.CloudAppSetting(owner_id=user_two.id, key="youtube_oauth_tokens", value={"_encrypted_tokens": "two-secret"}))
@@ -100,6 +104,9 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         assert imported_child["parent_id"] == imported_parent["id"]
         imported_media = client.get("/api/media").json()
         assert len(imported_media) == 1
+        custom_exercises = [item for item in client.get("/api/exercises").json() if item["name"] == "Account Custom Lift"]
+        assert len(custom_exercises) == 1
+        assert custom_exercises[0]["is_custom"] is True
         assert imported_media[0]["filename"].startswith(f"{user_two.id}/")
         assert client.get(f"/api/media/{imported_media[0]['id']}/file").content == png_bytes
         db = SessionLocal()
