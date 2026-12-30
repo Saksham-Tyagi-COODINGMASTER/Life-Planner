@@ -514,3 +514,13 @@ class CloudAppSetting(Base):
     key: Mapped[str] = mapped_column(String(120), nullable=False)
     value: Mapped[object] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+class CloudSafetyBackup(Base):
+    """Private per-account safety snapshots created before destructive imports."""
+    __tablename__ = "cloud_safety_backups"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    owner_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    filename: Mapped[str] = mapped_column(String(160), nullable=False)
+    object_path: Mapped[str] = mapped_column(String(240), unique=True, nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
