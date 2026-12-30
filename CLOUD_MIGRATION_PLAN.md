@@ -41,13 +41,15 @@
 - [x] Added a startup guard: `LP_CLOUD_AUTH_ENABLED=true` currently stops startup because full tenant isolation is not implemented yet.
 - [ ] Full PostgreSQL compatibility audit and live PostgreSQL migration tests.
 - [x] Completed a tenancy surface audit in `docs/CLOUD_TENANCY_AUDIT.md`: inventoried all 32 ORM models, generic CRUD, core/media, dashboard, backup and integration boundaries; documented tenant-aware constraints and the safe migration sequence.\n- [x] Add nullable, indexed `owner_id` columns to 30 user-owned ORM models via migration 4; preserve existing local rows as ownerless and keep the shared exercise catalogue global.
-- [ ] Complete profile/settings ownership and owner-scoped uniqueness constraints.
+- [x] Add separate owner-keyed cloud profile/settings tables via migration 5 while preserving the legacy local profile/settings schema.
+- [ ] Complete owner-scoped uniqueness constraints for the remaining tenant-owned models.
 - [x] Scope generic CRUD list/get/create/update/delete to verified account ownership and validate tenant-owned foreign-key parents.
 - [x] Add cross-account CRUD regression coverage; propagate tenant ownership to recurring tasks and featured-photo updates.
-- [ ] Scope core/profile/settings/media, dashboard, backup and integration paths; add their isolation tests.
+- [x] Scope core profile/settings/media/workspace paths and dashboard aggregates; add two-account regression coverage.
+- [ ] Scope backup/import/export and Google Calendar/YouTube integration paths; add isolation tests.
 - [ ] Cloud media storage, account-aware backup/import, frontend authentication, Vercel deployment, and end-to-end tests.
 
-The code changes above are a foundation only. Migration 4 has not yet been exercised against the full application database in this environment, and owner columns are not yet enforced on requests. They have been committed to the migration branch but have **not** been run through the repository's test suite or against a live PostgreSQL/Supabase project in this environment. Do not deploy this branch as a multi-user service yet.
+The changes above are still a foundation, not a deployable multi-user release. The GitHub Actions backend regression suite has passed for the latest core/dashboard isolation changes; frontend typecheck has passed and its production build is running. No live PostgreSQL/Supabase project has been exercised. Backup/import/export and integration routes, private object storage, frontend email/password sessions, PostgreSQL compatibility and complete tenant-aware uniqueness constraints remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
 
 ## Migration phases
 
