@@ -113,6 +113,7 @@ def sync_codeforces(db: Session, handle: str, owner_id: str | None = None) -> di
         tags = item["tags"]
         db.add(
             models.CodingProblem(
+                owner_id=owner_id,
                 platform="Codeforces",
                 title=item["name"],
                 difficulty=difficulty_bucket(item["rating"]),
@@ -137,6 +138,7 @@ def sync_codeforces(db: Session, handle: str, owner_id: str | None = None) -> di
         ts = contest.get("ratingUpdateTimeSeconds")
         db.add(
             models.CodingContest(
+                owner_id=owner_id,
                 platform="Codeforces",
                 name=contest.get("contestName") or f"Contest {contest_id}",
                 date=datetime.utcfromtimestamp(ts) if ts else None,
