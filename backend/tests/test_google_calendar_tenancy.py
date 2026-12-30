@@ -38,6 +38,7 @@ def test_google_calendar_oauth_tokens_state_and_events_are_account_scoped(monkey
 
         google_calendar._save_tokens(db, {"access_token": "one-token", "email": "one@gmail.test"}, user_one)
         google_calendar._save_tokens(db, {"access_token": "two-token", "email": "two@gmail.test"}, user_two)
+        db.flush()
         stored_secret = db.scalar(select(models.CloudAppSetting).where(
             models.CloudAppSetting.owner_id == user_one,
             models.CloudAppSetting.key == "google_tokens",
