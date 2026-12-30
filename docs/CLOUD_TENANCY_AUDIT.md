@@ -59,7 +59,7 @@ The dashboard now receives the verified tenant dependency and applies owner filt
 Cloud export, merge/replace import, and safety-backup list/download now use the verified account owner. Export includes only that account's records and private media; imports ignore archive-supplied owner IDs, stamp ownership server-side, remap integer IDs and foreign keys, and validate references against the importing account. Replace first writes a private per-account safety ZIP and records it in `cloud_safety_backups`. The browser-only import endpoint remains local-mode-only. Shared exercise catalogue rows are never overwritten. Local ZIP portability and local filesystem safety snapshots remain supported. Further merge/relationship and live Storage/PostgreSQL tests are still required.
 
 ### Integrations
-Google Calendar and YouTube are optional product integrations, not account login. Their credentials, sync state, channel records and external identifiers must be isolated per planner account. No Google OAuth login is to be introduced.
+Codeforces and LeetCode sync now query and create profiles, problems and contests within the verified account; the public APIs require no user OAuth tokens. Google Calendar and YouTube remain local-mode-only behind explicit cloud-mode 503 guards until OAuth state, credentials, sync tokens, direct queries and channel records are tenant-scoped. These are optional product integrations, not account login. No Google OAuth login is to be introduced.
 
 ## Migration strategy
 
@@ -75,7 +75,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 - Migration 4 adds nullable `owner_id` columns and indexes to 30 user-owned tables; existing local rows remain `NULL` and local behavior is unchanged. The shared `exercises` catalogue is deliberately excluded.
 - Legacy `Profile` and `AppSetting` remain local-only. Cloud accounts use new `CloudProfile` and `CloudAppSetting` tables created by migration 5; this avoids rewriting the local singleton/key-only tables.
 - Generic CRUD routes now use a verified tenant dependency when cloud auth is enabled; local mode continues to query ownerless (`NULL`) rows.
-- Cross-account tests now cover generic task CRUD, core profile/settings/media/dashboard/workspace, private media storage behavior, cloud backup export/replace and per-account safety snapshot access. Test teardown clears cloud profile/settings/safety metadata. Integration routes remain guarded until their credentials and callbacks are account-scoped.
+- Cross-account tests now cover generic task CRUD, core profile/settings/media/dashboard/workspace, private media storage behavior, cloud backup export/replace and per-account safety snapshot access. Test teardown clears cloud profile/settings/safety metadata. Google Calendar and YouTube routes remain guarded until their credentials and callbacks are account-scoped; Codeforces and LeetCode sync now use account-scoped profiles and result records.
 - PostgreSQL compatibility has not been proven for all model types, migrations or queries; migration 7 has not yet been exercised against a live managed PostgreSQL instance.
 - Private Supabase Storage code is present but has not been verified against a provisioned live bucket.
 - Frontend email/password sign-in and refresh code is present but has not been verified against a live Supabase Auth project.
@@ -83,7 +83,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 
 
 ### Legacy global services: explicit cloud-mode guard
-Google Calendar, YouTube OAuth/analytics/channel sync, and coding-platform sync routes remain guarded because their current service layer uses global settings/tokens or unscoped direct queries. Backup/export/import and safety snapshots have moved to account-aware handlers. Local mode remains unchanged.
+Google Calendar and YouTube OAuth/analytics/channel sync routes remain guarded because their current service layer uses global settings/tokens or unscoped direct queries. Codeforces and LeetCode public sync routes are enabled in cloud mode with account-scoped profile, problem and contest queries. Backup/export/import and safety snapshots have moved to account-aware handlers. Local mode remains unchanged.
 
 
 ### Frontend email/password session foundation
