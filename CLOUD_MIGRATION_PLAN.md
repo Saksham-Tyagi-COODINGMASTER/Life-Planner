@@ -40,7 +40,7 @@
 - [x] Added Vercel SPA fallback and configurable external API origin; cloud API mode cannot silently fall back to browser-local storage.
 - [x] Added a startup guard: `LP_CLOUD_AUTH_ENABLED=true` currently stops startup because full tenant isolation is not implemented yet.
 - [ ] Full PostgreSQL compatibility audit and live PostgreSQL migration tests.
-- [ ] Add account ownership to every user-owned table and scope every API/data path.
+- [x] Completed a tenancy surface audit in `docs/CLOUD_TENANCY_AUDIT.md`: inventoried all 32 ORM models, generic CRUD, core/media, dashboard, backup and integration boundaries; documented tenant-aware constraints and the safe migration sequence.\n- [ ] Add account ownership to every user-owned table and scope every API/data path.
 - [ ] Cloud media storage, account-aware backup/import, frontend authentication, Vercel deployment, and end-to-end tests.
 
 The code changes above are a foundation only. They have been committed to the migration branch but have **not** been run through the repository's test suite or against a live PostgreSQL/Supabase project in this environment. Do not deploy this branch as a multi-user service yet.
