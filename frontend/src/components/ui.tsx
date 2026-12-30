@@ -25,7 +25,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { getAccessToken } from "../lib/auth";
+import { currentSession, getAccessToken } from "../lib/auth";
 import { cn, errorMessage } from "../lib/format";
 import { useEscape } from "../lib/hooks";
 import type { MediaItem } from "../lib/types";
@@ -453,6 +453,29 @@ export function ConfirmDialog({
 
 
 /* ------------------------------------------------------------------ authenticated private image */
+const privateImageCache = new Map<string, Promise<string>>();
+
+function loadPrivateImage(src: string, ownerId: string): Promise<string> {
+  const cacheKey = `${ownerId}:${src}`;
+  const cached = privateImageCache.get(cacheKey);
+  if (cached) return cached;
+
+  const request = (async () => {
+    const token = await getAccessToken();
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(src, { headers });
+    if (!response.ok) throw new Error(`Image request failed (${response.status})`);
+    return URL.createObjectURL(await response.blob());
+  })();
+
+  privateImageCache.set(cacheKey, request);
+  void request.catch(() => {
+    if (privateImageCache.get(cacheKey) === request) privateImageCache.delete(cacheKey);
+  });
+  return request;
+}
+
 export function AuthenticatedImage({
   src,
   alt = "",
@@ -472,30 +495,16 @@ export function AuthenticatedImage({
       return;
     }
     let active = true;
-    let createdUrl: string | null = null;
-    const controller = new AbortController();
+    setObjectUrl(null);
+    const ownerId = currentSession()?.user.id ?? "signed-out";
 
-    void (async () => {
-      try {
-        const token = await getAccessToken();
-        const headers = new Headers();
-        if (token) headers.set("Authorization", `Bearer ${token}`);
-        const response = await fetch(src, { headers, signal: controller.signal });
-        if (!response.ok) throw new Error(`Image request failed (${response.status})`);
-        const blob = await response.blob();
-        if (!active) return;
-        createdUrl = URL.createObjectURL(blob);
-        setObjectUrl(createdUrl);
-      } catch {
-        if (active) setObjectUrl(null);
-      }
-    })();
+    // Multiple copies of the same gallery tile share one authenticated request
+    // and one browser object URL instead of downloading the same image repeatedly.
+    void loadPrivateImage(src, ownerId)
+      .then((url) => { if (active) setObjectUrl(url); })
+      .catch(() => { if (active) setObjectUrl(null); });
 
-    return () => {
-      active = false;
-      controller.abort();
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
+    return () => { active = false; };
   }, [src]);
 
   return objectUrl ? (
