@@ -338,6 +338,7 @@ def get_dashboard(db: Session = Depends(get_db), owner: CloudUser | None = Depen
                     "category": t.category,
                     "due_date": _iso(t.due_date),
                     "completed": t.completed,
+                    "recurrence": t.recurrence,
                 }
                 for t in tasks_today
             ],
