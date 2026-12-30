@@ -72,8 +72,8 @@ class Settings:
             self._database_url = "postgresql+psycopg://" + self._database_url[len("postgresql://"):]
         if self._database_url:
             parsed = make_url(self._database_url)
-            if parsed.drivername not in {"postgresql+psycopg", "postgresql"}:
-                raise RuntimeError("LP_DATABASE_URL must use PostgreSQL.")
+            if parsed.drivername not in {"postgresql+psycopg", "postgresql", "sqlite"}:
+                raise RuntimeError("LP_DATABASE_URL must use PostgreSQL or SQLite.")
         self.supabase_url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
         self.supabase_jwt_issuer = (
             os.environ.get("SUPABASE_JWT_ISSUER", "").strip()
