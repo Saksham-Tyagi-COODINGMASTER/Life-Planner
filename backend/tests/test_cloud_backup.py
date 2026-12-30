@@ -133,3 +133,39 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         assert client.get("/api/profile").json()["name"] == "Account One"
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
+
+def test_local_backup_never_exports_or_deletes_cloud_account_rows(client):
+    from sqlalchemy import select
+    from app.services.backup import parse_backup
+
+    owner_id = "11111111-1111-4111-8111-111111111111"
+    client.post("/api/tasks", json={"title": "Local task"})
+    db = SessionLocal()
+    try:
+        db.add(models.Task(owner_id=owner_id, title="Cloud-only task"))
+        db.add(models.Exercise(
+            owner_id=owner_id, name="Cloud-only custom exercise", muscle_group="Core",
+            equipment="Bodyweight", description="", is_custom=True,
+        ))
+        db.commit()
+        from app.services.backup import export_backup
+        local_zip = export_backup(db)
+    finally:
+        db.close()
+
+    parsed = parse_backup(local_zip)
+    assert [row["title"] for row in parsed.data["tasks"]] == ["Local task"]
+    assert "Cloud-only custom exercise" not in {row["name"] for row in parsed.data["exercises"]}
+
+    imported = client.post(
+        "/api/backup/import",
+        files={"file": ("local.zip", local_zip, "application/zip")},
+        data={"mode": "replace", "confirm_replace": "true"},
+    )
+    assert imported.status_code == 200, imported.text
+    db = SessionLocal()
+    try:
+        assert db.scalar(select(models.Task).where(models.Task.owner_id == owner_id, models.Task.title == "Cloud-only task")) is not None
+        assert db.scalar(select(models.Exercise).where(models.Exercise.owner_id == owner_id, models.Exercise.name == "Cloud-only custom exercise")) is not None
+    finally:
+        db.close()
