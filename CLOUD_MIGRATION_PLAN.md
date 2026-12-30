@@ -1,0 +1,82 @@
+# Lifetime Planner — Cloud Sync Migration
+
+## Product decisions
+
+- Multi-device cloud sync is the target experience.
+- Use email/password accounts; do not add Google Login or Google OAuth.
+- Deploy the React + TypeScript + Vite frontend to Vercel.
+- Keep FastAPI as the application API, hosted separately.
+- Move planner records from SQLite to PostgreSQL for the hosted deployment.
+- Move uploaded media to private object storage.
+- Preserve the existing ZIP backup/import workflow and local-first mode.
+
+## Non-negotiable migration safeguards
+
+1. Do not modify the existing `main` branch during this migration.
+2. Do not delete or overwrite the existing SQLite database, media, or safety backups.
+3. Keep existing local mode usable; cloud mode must be an explicit, supported deployment mode.
+4. Every user-owned record and media object must be scoped to the authenticated account.
+5. Never trust a user ID supplied by the browser; derive ownership from a verified server-side session/token.
+6. Preserve backup validation, merge/replace semantics, and pre-replace safety snapshots.
+7. Do not expose service-role keys, database credentials, or storage secrets to the frontend.
+8. Do not enable public media access for private planner uploads.
+
+## Proposed architecture
+
+- **Frontend:** Vercel-hosted Vite SPA.
+- **Identity:** Supabase Auth email/password only. No Google provider.
+- **API:** FastAPI service hosted independently; validates Supabase access tokens server-side.
+- **Database:** Supabase PostgreSQL (or compatible managed PostgreSQL).
+- **Media:** Private Supabase Storage bucket; API issues authenticated access or short-lived signed URLs.
+- **Local mode:** Existing SQLite/browser-local fallback remains available for local usage and offline portability.
+
+## Migration phases
+
+### Phase 0 — Baseline and safety
+- Record the current schema, route inventory, frontend API usage, media behavior, and backup format.
+- Create a dedicated migration branch.
+- Add tests before changing persistence or authentication.
+- Verify current local mode and backup/import behavior.
+
+### Phase 1 — Deployment foundations
+- Add environment-driven frontend API configuration.
+- Add Vercel SPA rewrite configuration.
+- Add production FastAPI configuration for CORS, health checks, and managed PostgreSQL.
+- Add deployment documentation and environment-variable templates containing placeholders only.
+
+### Phase 2 — Identity and tenant isolation
+- Add email/password sign-up, sign-in, sign-out, and session refresh.
+- Verify bearer tokens in FastAPI using Supabase JWKS / supported JWT verification.
+- Introduce an immutable account owner key on all user-owned data.
+- Scope every CRUD, aggregate, search, settings, profile, media, and backup query to the authenticated owner.
+- Add cross-account isolation tests before enabling multi-user production traffic.
+
+### Phase 3 — PostgreSQL and migrations
+- Make database configuration portable across SQLite and PostgreSQL.
+- Replace SQLite-only migration assumptions with dialect-aware migrations.
+- Add owner-aware uniqueness and indexes without breaking existing relationships.
+- Test fresh PostgreSQL setup and upgrades from the current schema.
+
+### Phase 4 — Media and backup portability
+- Move cloud media to private object storage.
+- Preserve original filenames/metadata and integrity checks.
+- Keep ZIP export self-contained, including media.
+- Make import/export operate only on the signed-in user's workspace.
+- Retain safety snapshots before destructive replace imports.
+
+### Phase 5 — Frontend account experience and sync
+- Add auth screens and protected application routes.
+- Add loading, expired-session, offline, and sync-error states.
+- Ensure the app never silently writes to browser-local storage while a cloud account is active.
+- Keep local export/import available for browser/device migration.
+
+### Phase 6 — Verification and release
+- Run frontend typecheck/build and full backend tests.
+- Add auth, ownership, backup, media, and migration regression tests.
+- Verify Vercel and API deployment using staging credentials.
+- Confirm cross-device sync with the same account and isolation with a second account.
+- Document rollback and local recovery.
+
+## Important implementation note
+
+The current application is a single-workspace design with globally addressed records and SQLite-specific backup/migration logic. Cloud multi-user support is therefore a data-ownership migration, not just adding a login screen or changing the database URL. Do not deploy multi-user mode until ownership is enforced across every route and tested.
