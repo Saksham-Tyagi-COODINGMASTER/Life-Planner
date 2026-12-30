@@ -17,6 +17,7 @@ def test_google_calendar_oauth_tokens_state_and_events_are_account_scoped(monkey
     monkeypatch.setattr(settings, "cloud_auth_enabled", True)
     monkeypatch.setattr(settings, "google_client_id", "test-client")
     monkeypatch.setattr(settings, "google_client_secret", "test-secret")
+    monkeypatch.setattr(settings, "google_redirect_uri", "https://planner.test/api/integrations/google/callback")
 
     db = SessionLocal()
     try:
