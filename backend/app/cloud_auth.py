@@ -14,7 +14,7 @@ from typing import Annotated, Any
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jwt import PyJWKClient, PyJWTError
+from jwt import PyJWKClient
 
 from .config import settings
 
@@ -57,7 +57,7 @@ def verify_access_token(token: str) -> CloudUser:
             options={"require": ["exp", "iat", "sub", "iss", "aud"]},
             leeway=30,
         )
-    except (PyJWTError, Exception) as exc:
+    except Exception as exc:
         # Do not leak token parsing or key-fetch details to callers.
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
