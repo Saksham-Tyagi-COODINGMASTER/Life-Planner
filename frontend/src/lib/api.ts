@@ -1,4 +1,5 @@
 import { LocalError, localRequest } from "./local";
+import { getAccessToken } from "./auth";
 import type { BrowserData } from "./local";
 import type {
   BackupPreview,
@@ -61,7 +62,10 @@ function detectServer(): Promise<boolean> {
 async function serverRequest<T>(path: string, options: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(apiUrl(path), options);
+    const headers = new Headers(options.headers);
+    const token = await getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    response = await fetch(apiUrl(path), { ...options, headers });
   } catch {
     throw new ApiError(0, UNREACHABLE);
   }
