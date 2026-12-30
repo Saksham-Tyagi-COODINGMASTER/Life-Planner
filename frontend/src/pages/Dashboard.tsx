@@ -116,15 +116,9 @@ export default function Dashboard() {
           tasks: {
             ...current.tasks,
             today_done: Math.max(0, current.tasks.today_done + delta),
-            done_today: Math.max(0, current.tasks.done_today + delta),
             open: Math.max(0, current.tasks.open - delta),
             today_list: current.tasks.today_list.map((task) =>
               task.id === id ? { ...task, completed: nextCompleted } : task,
-            ),
-            productivity: current.tasks.productivity.map((day) =>
-              day.date === current.today
-                ? { ...day, completed: Math.max(0, day.completed + delta) }
-                : day,
             ),
           },
         };
