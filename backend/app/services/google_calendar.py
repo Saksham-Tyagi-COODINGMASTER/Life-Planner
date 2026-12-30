@@ -623,27 +623,24 @@ def sync_events(db: Session, owner_id: str | None = None) -> dict[str, Any]:
     }
 
 
-def disconnect(db: Session) -> None:
-    _save_tokens(db, None)
-
+def disconnect(db: Session, owner_id: str | None = None) -> None:
+    _save_tokens(db, None, owner_id)
+    owner_filter = models.CalendarEvent.owner_id == owner_id if owner_id else models.CalendarEvent.owner_id.is_(None)
     for event in db.scalars(
         select(models.CalendarEvent).where(
-            models.CalendarEvent.source == "google"
+            models.CalendarEvent.source == "google",
+            owner_filter,
         )
     ).all():
         db.delete(event)
-
     for event in db.scalars(
         select(models.CalendarEvent).where(
             models.CalendarEvent.source != "google",
             models.CalendarEvent.external_id.is_not(None),
+            owner_filter,
         )
     ).all():
         event.external_id = None
-
-    for key in (SYNC_TOKEN_KEY, SYNC_VERSION_KEY):
-        row = db.get(models.AppSetting, key)
-        if row is not None:
-            db.delete(row)
-
+    for key in (SYNC_TOKEN_KEY, SYNC_VERSION_KEY, STATE_KEY):
+        _save_setting(db, key, None, owner_id)
     db.commit()
