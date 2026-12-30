@@ -56,7 +56,7 @@ Cloud `/profile` and `/settings` now use separate owner-keyed tables (`cloud_pro
 The dashboard now receives the verified tenant dependency and applies owner filters to each resource query, including task, goal, academic, coding, finance, fitness, focus, project, calendar, photo, memory and competition datasets. Two-account tests verify dashboard profile/task isolation. More aggregate-specific assertions are still needed.
 
 ### Backup & Recovery
-Export, preview, import, browser import, safety-backup listing and safety-backup download all need account boundaries. Cloud exports must include only the authenticated account. Import must stamp ownership from the session, reject ownership fields in uploaded data, validate all relationships within the importing account, and preserve pre-replace safety snapshots. Local ZIP portability remains supported.
+Cloud export, merge/replace import, and safety-backup list/download now use the verified account owner. Export includes only that account's records and private media; imports ignore archive-supplied owner IDs, stamp ownership server-side, remap integer IDs and foreign keys, and validate references against the importing account. Replace first writes a private per-account safety ZIP and records it in `cloud_safety_backups`. The browser-only import endpoint remains local-mode-only. Shared exercise catalogue rows are never overwritten. Local ZIP portability and local filesystem safety snapshots remain supported. Further merge/relationship and live Storage/PostgreSQL tests are still required.
 
 ### Integrations
 Google Calendar and YouTube are optional product integrations, not account login. Their credentials, sync state, channel records and external identifiers must be isolated per planner account. No Google OAuth login is to be introduced.
@@ -75,7 +75,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 - Migration 4 adds nullable `owner_id` columns and indexes to 30 user-owned tables; existing local rows remain `NULL` and local behavior is unchanged. The shared `exercises` catalogue is deliberately excluded.
 - Legacy `Profile` and `AppSetting` remain local-only. Cloud accounts use new `CloudProfile` and `CloudAppSetting` tables created by migration 5; this avoids rewriting the local singleton/key-only tables.
 - Generic CRUD routes now use a verified tenant dependency when cloud auth is enabled; local mode continues to query ownerless (`NULL`) rows.
-- Cross-account tests now cover generic task CRUD plus core profile/settings/media and dashboard/workspace isolation. Test teardown also clears the new cloud profile/settings tables to keep repeated runs deterministic. Backup and integration routes are not yet tenant-isolated.
+- Cross-account tests now cover generic task CRUD, core profile/settings/media/dashboard/workspace, private media storage behavior, cloud backup export/replace and per-account safety snapshot access. Test teardown clears cloud profile/settings/safety metadata. Integration routes remain guarded until their credentials and callbacks are account-scoped.
 - PostgreSQL compatibility has not been proven for all model types, migrations or queries.
 - Private Supabase Storage code is present but has not been verified against a provisioned live bucket.
 - Frontend email/password sign-in and refresh code is present but has not been verified against a live Supabase Auth project.
@@ -83,7 +83,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 
 
 ### Legacy global services: explicit cloud-mode guard
-Backup export/preview/import, browser import, and local safety-backup listing/download still rely on workspace-global assumptions. Rather than expose or overwrite another account's records, the entire backup router now returns HTTP 503 whenever cloud auth is enabled. Google Calendar, YouTube OAuth/analytics/channel sync, and coding-platform sync routes are similarly guarded because their current service layer uses global settings/tokens or unscoped direct queries. Local mode remains unchanged. These are temporary safety gates, not completed cloud implementations.
+Google Calendar, YouTube OAuth/analytics/channel sync, and coding-platform sync routes remain guarded because their current service layer uses global settings/tokens or unscoped direct queries. Backup/export/import and safety snapshots have moved to account-aware handlers. Local mode remains unchanged.
 
 
 ### Frontend email/password session foundation
