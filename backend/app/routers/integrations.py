@@ -112,7 +112,7 @@ def google_callback(
     error: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    base = settings.public_url.rstrip("/")
+    base = settings.frontend_url
 
     if error:
         return RedirectResponse(
@@ -208,7 +208,7 @@ def youtube_callback(
     error: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    base = settings.public_url.rstrip("/")
+    base = settings.frontend_url
 
     if error:
         return RedirectResponse(
