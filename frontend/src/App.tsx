@@ -33,39 +33,33 @@ import FocusPresets from "./pages/focus/Presets";
 import FocusHistory from "./pages/focus/History";
 import FocusSettings from "./pages/focus/FocusSettings";
 
-function CloudProtected({ children }: { children: ReactNode }) {\n  const { ready, required, configured, session } = useAuth();\n  if (!ready) return <div className="flex min-h-screen items-center justify-center"><PageLoader label="Checking your account…" /></div>;\n  if (required && (!configured || !session)) return <Navigate to="/login" replace />;\n  return <>{children}</>;\n}\n\nfunction Gateway() {
+function CloudProtected({ children }: { children: ReactNode }) {
+  const { ready, required, configured, session } = useAuth();
+  if (!ready) return <div className="flex min-h-screen items-center justify-center"><PageLoader label="Checking your account…" /></div>;
+  if (required && (!configured || !session)) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
+function Gateway() {
   const { loading, error } = useWorkspace();
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <PageLoader label="Opening Lifetime Planner…" />
-      </div>
-    );
-  }
+  if (loading) return <div className="flex min-h-screen items-center justify-center"><PageLoader label="Opening Lifetime Planner…" /></div>;
   if (error) {
-    return (
-      <div className="flex min-h-screen items-center justify-center px-6">
-        <div className="card max-w-md p-6 text-center">
-          <h1 className="text-lg font-semibold text-ink-50">Cannot reach the local backend</h1>
-          <p className="mt-2 text-sm text-ink-400">{error}</p>
-          <p className="mt-3 text-xs text-ink-500">Start the backend server on this computer (see README) and reload.</p>
-          <Button className="mt-4" onClick={() => window.location.reload()}>Reload</Button>
-        </div>
-      </div>
-    );
+    return <div className="flex min-h-screen items-center justify-center px-6"><div className="card max-w-md p-6 text-center">
+      <h1 className="text-lg font-semibold text-ink-50">Cannot reach the planner API</h1>
+      <p className="mt-2 text-sm text-ink-400">{error}</p>
+      <p className="mt-3 text-xs text-ink-500">Check the backend service, then reload.</p>
+      <Button className="mt-4" onClick={() => window.location.reload()}>Reload</Button>
+    </div></div>;
   }
   return <Landing />;
 }
 
-/** Modules that keep their records on the server. */
 function NeedsServer({ children }: { children: ReactNode }) {
   if (serverMode()) return <>{children}</>;
-  return (
-    <div className="card mx-auto max-w-md p-6 text-center">
-      <h1 className="text-lg font-semibold text-ink-50">This section needs the server</h1>
-      <p className="mt-2 text-sm text-ink-400">Start the planner with start.bat or start.sh, then open http://127.0.0.1:8000.</p>
-    </div>
-  );
+  return <div className="card mx-auto max-w-md p-6 text-center">
+    <h1 className="text-lg font-semibold text-ink-50">This section needs the server</h1>
+    <p className="mt-2 text-sm text-ink-400">Start the planner with start.bat or start.sh, then reload.</p>
+  </div>;
 }
 
 function BackupRoute() {
@@ -74,34 +68,26 @@ function BackupRoute() {
 
 function NotFound() {
   const location = useLocation();
-  useEffect(() => {
-    document.title = "Not found · Lifetime Planner";
-  }, []);
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-bright">404</p>
-      <h1 className="text-3xl font-bold tracking-tight text-ink-50">This page does not exist</h1>
-      <p className="max-w-md text-sm text-ink-400">
-        Nothing lives at <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-ink-200">{location.pathname}</code>. Your workspace is safe.
-      </p>
-      <div className="flex gap-2">
-        <a href="/" className="btn-primary">Go home</a>
-        <a href="/app" className="btn-secondary">Open my planner</a>
-      </div>
-    </div>
-  );
+  useEffect(() => { document.title = "Not found · Lifetime Planner"; }, []);
+  return <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent-bright">404</p>
+    <h1 className="text-3xl font-bold tracking-tight text-ink-50">This page does not exist</h1>
+    <p className="max-w-md text-sm text-ink-400">Nothing lives at <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-ink-200">{location.pathname}</code>. Your workspace is safe.</p>
+    <div className="flex gap-2"><a href="/" className="btn-primary">Go home</a><a href="/app" className="btn-secondary">Open my planner</a></div>
+  </div>;
 }
 
 export default function App() {
-  return (
-    <ToastProvider>
-      <WorkspaceProvider>
-        <BrowserRouter>
+  return <ToastProvider>
+    <AuthProvider>
+      <BrowserRouter>
+        <WorkspaceProvider>
           <Routes>
             <Route path="/" element={<Gateway />} />
             <Route path="/welcome" element={<Landing />} />
-            <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/app" element={<AppLayout />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/onboarding" element={<CloudProtected><Onboarding /></CloudProtected>} />
+            <Route path="/app" element={<CloudProtected><AppLayout /></CloudProtected>}>
               <Route index element={<Dashboard />} />
               <Route path="daily" element={<Daily />} />
               <Route path="monthly" element={<Monthly />} />
@@ -128,8 +114,8 @@ export default function App() {
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
-        </BrowserRouter>
-      </WorkspaceProvider>
-    </ToastProvider>
-  );
+        </WorkspaceProvider>
+      </BrowserRouter>
+    </AuthProvider>
+  </ToastProvider>;
 }
