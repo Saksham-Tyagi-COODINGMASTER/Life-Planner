@@ -111,3 +111,19 @@ export async function getAccessToken(): Promise<string | null> {
   const refreshed = await refreshInFlight;
   return refreshed?.access_token ?? null;
 }
+
+
+export async function signOutSession(): Promise<void> {
+  const session = readSession();
+  if (session && cloudAuthConfigured) {
+    try {
+      await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` },
+      });
+    } catch {
+      // Local sign-out must still work when the auth service is unreachable.
+    }
+  }
+  writeSession(null);
+}
