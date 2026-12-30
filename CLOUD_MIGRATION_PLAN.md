@@ -101,3 +101,9 @@ The changes above are still a foundation, not a deployable multi-user release. T
 ## Important implementation note
 
 The current application is a single-workspace design with globally addressed records and SQLite-specific backup/migration logic. Cloud multi-user support is therefore a data-ownership migration, not just adding a login screen or changing the database URL. Do not deploy multi-user mode until ownership is enforced across every route and tested.
+
+
+### Additional fail-closed protection
+- [x] Legacy backup/import/safety-backup endpoints return 503 in cloud-account mode rather than risk cross-account export or destructive replacement.
+- [x] Legacy integration endpoints (Google Calendar, YouTube and coding-platform sync) return 503 in cloud-account mode until credentials, callbacks, and direct queries are tenant-scoped.
+- [ ] Replace these temporary guards with account-owned backup/import/export and per-account integration credentials before enabling cloud auth.
