@@ -10,12 +10,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..cloud_auth import require_local_workspace
 from ..config import settings
 from ..database import get_db
 from ..services import backup as backup_service
 from ..services.backup import BackupError
 
-router = APIRouter(prefix="/backup", tags=["Backup & Recovery"])
+router = APIRouter(prefix="/backup", tags=["Backup & Recovery"], dependencies=[Depends(require_local_workspace)])
 
 
 def _raise(exc: BackupError):
