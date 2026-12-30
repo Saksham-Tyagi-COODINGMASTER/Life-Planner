@@ -55,6 +55,7 @@ def _task_post_update(
                 models.Task.recurrence == obj.recurrence,
                 models.Task.due_date == next_due,
                 models.Task.completed.is_(False),
+                models.Task.owner_id == obj.owner_id,
             )
         )
 
@@ -69,6 +70,7 @@ def _task_post_update(
                     recurrence=obj.recurrence,
                     parent_id=obj.parent_id,
                     project_id=obj.project_id,
+                    owner_id=obj.owner_id,
                     completed=False,
                 )
             )
@@ -122,6 +124,7 @@ def _photo_feature(db: Session, obj: models.Photo) -> None:
         db.query(models.Photo).filter(
             models.Photo.month == obj.month,
             models.Photo.id != obj.id,
+            models.Photo.owner_id == obj.owner_id,
         ).update({"featured": False}, synchronize_session=False)
 
 
