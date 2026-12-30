@@ -37,7 +37,7 @@ def detect_image(data: bytes) -> tuple[str, str] | None:
     return None
 
 
-async def store_upload(db: Session, upload: UploadFile, kind: str = "image") -> Media:
+async def store_upload(db: Session, upload: UploadFile, kind: str = "image", owner_id: str | None = None) -> Media:
     video = kind == "video"
     max_mb = settings.max_video_mb if video else settings.max_upload_mb
     limit = max_mb * 1024 * 1024
@@ -64,6 +64,7 @@ async def store_upload(db: Session, upload: UploadFile, kind: str = "image") -> 
         raise HTTPException(status_code=400, detail="Invalid file path.")
     target.write_bytes(data)
     media = Media(
+        owner_id=owner_id,
         filename=filename,
         original_name=(upload.filename or "image")[:255],
         mime=mime,
