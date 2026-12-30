@@ -46,7 +46,8 @@ Set these as encrypted/server-only environment variables on the API host:
 - `LP_DATABASE_URL` (managed PostgreSQL URL with `sslmode=require` or stricter)
 - `LP_PUBLIC_URL` (public HTTPS origin of the FastAPI service; must match `VITE_API_BASE_URL` without a trailing slash)
 - `LP_CORS_ORIGINS` (exact HTTPS Vercel origins)
-- `LP_CLOUD_AUTH_ENABLED=false` during staging setup
+- `LP_REQUIRE_PASSWORD=0` and remove/unset `LP_PASSWORD` when switching the Render service from its legacy single-user mode to Supabase bearer authentication
+- `LP_CLOUD_AUTH_ENABLED=false` during staging setup; set true only after the Supabase project, PostgreSQL URL, private bucket and frontend origins are configured
 - `LP_CLOUD_RELEASE_APPROVED=false` until all live staging checks pass; set true only for an explicitly approved release
 
 ## 5. Configure Vercel
@@ -75,3 +76,7 @@ Until these checks and the remaining integration/route audits pass, keep cloud a
 
 
 The API also enforces a separate release approval gate. Setting `LP_CLOUD_AUTH_ENABLED=true` alone is not enough: the service refuses to start unless `LP_CLOUD_RELEASE_APPROVED=true` is explicitly set. Keep both false until all staging checks have passed.
+
+
+## Existing Render blueprint
+The repository's `render.yaml` keeps the legacy single-workspace deployment password-protected by default (`LP_REQUIRE_PASSWORD=1`). The Docker image itself no longer hardcodes an authentication mode. When converting that Render service to cloud accounts, remove the legacy `LP_PASSWORD`, set `LP_REQUIRE_PASSWORD=0`, configure the cloud secrets above, and only then set `LP_CLOUD_AUTH_ENABLED=true` plus `LP_CLOUD_RELEASE_APPROVED=true` after the staging sign-off.
