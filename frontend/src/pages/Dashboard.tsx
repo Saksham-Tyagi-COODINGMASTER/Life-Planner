@@ -128,9 +128,10 @@ export default function Dashboard() {
     applyCompletion(completed);
     setToggling(id);
     try {
-      await api.patch(`/tasks/${id}`, { completed });
-      // Refresh secondary aggregates without delaying the checkbox interaction.
-      reload();
+      const updated = await api.patch<{ recurrence: string }>(`/tasks/${id}`, { completed });
+      // Ordinary completion only changes values already updated optimistically.
+      // Recurring completion creates a new server-side task, so refresh that case only.
+      if (updated.recurrence !== "none") void reload();
     } catch (err) {
       applyCompletion(previousCompleted);
       toast(errorMessage(err), "error");
