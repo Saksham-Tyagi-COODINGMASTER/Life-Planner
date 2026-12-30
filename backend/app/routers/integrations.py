@@ -61,6 +61,7 @@ def sync_codeforces(
 def sync_leetcode(
     payload: CodeforcesSyncRequest,
     db: Session = Depends(get_db),
+    owner: CloudUser | None = Depends(get_tenant_owner),
 ):
     handle = payload.handle
 
