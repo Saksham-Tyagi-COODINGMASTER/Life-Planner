@@ -54,7 +54,7 @@
 - [x] Wire frontend email/password sign-up/sign-in, refresh, protected routes and bearer-token API calls; live Supabase auth testing remains pending.
 - [ ] Per-account integration credentials/callbacks, Vercel deployment and full end-to-end tests.
 
-The changes above are still a foundation, not a deployable multi-user release. Frontend email/password session wiring, private Supabase Storage access, account-scoped ZIP backup/import/export and owner-aware uniqueness migrations are implemented with local-mode compatibility preserved. CI has passed for the media and backup batches; the newest UUID/uniqueness hardening batch is being re-verified. No live PostgreSQL or Supabase project has been exercised. Per-account integrations, full PostgreSQL compatibility, live Auth/Storage verification, object orphan reconciliation and full end-to-end tests remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
+The changes above are still a foundation, not a deployable multi-user release. Frontend email/password session wiring, private Supabase Storage access, account-scoped ZIP backup/import/export and owner-aware uniqueness migrations are implemented with local-mode compatibility preserved. CI has passed for the media and backup batches; the newest UUID/uniqueness hardening batch is being re-verified. No live PostgreSQL or Supabase project has been exercised. Live Google/YouTube provider verification, full PostgreSQL compatibility, live Auth/Storage verification, object orphan reconciliation and full end-to-end tests remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
 
 ## Migration phases
 
@@ -111,7 +111,8 @@ The current application is a single-workspace design with globally addressed rec
 ### Additional fail-closed protection
 - [x] Cloud backup/import/export and safety snapshots are now account-scoped and require a verified account.
 - [x] Google Calendar and YouTube OAuth/analytics/channel-sync routes are now account-scoped; cloud tokens are encrypted with a server-only Fernet key. Codeforces and LeetCode public sync are account-scoped. Live provider verification remains pending.
-- [ ] Replace integration guards with per-account credentials/callbacks and complete the remaining PostgreSQL, uniqueness and end-to-end audits before enabling cloud auth.
+- [x] Replace global Google/YouTube integration settings with per-account encrypted OAuth credentials, short-lived callback state and owner-scoped sync operations.
+- [ ] Verify live provider OAuth, PostgreSQL, object-orphan and end-to-end behavior before enabling cloud auth.
 
 
 ### Frontend email/password session foundation
