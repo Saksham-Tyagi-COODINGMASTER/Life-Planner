@@ -35,6 +35,7 @@ def clear_workspace() -> None:
         db.execute(delete(models.CloudProfile))
         db.execute(delete(models.CloudAppSetting))
         db.execute(delete(models.CloudSafetyBackup))
+        db.execute(delete(models.Exercise).where(models.Exercise.is_custom.is_(True)))
         for spec in reversed(TABLE_SPECS):
             if spec.name == "exercises":
                 # Preserve the shared seeded catalogue, but remove private/local
