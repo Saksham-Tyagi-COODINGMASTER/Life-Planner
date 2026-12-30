@@ -452,7 +452,7 @@ def _apply_replace(db: Session, parsed: ParsedBackup) -> dict[str, Any]:
         logger.exception("Backup replace failed due to a database integrity constraint")
         db.rollback()
         _remove_files(written)
-        raise BackupError("The backup contains references to records that do not exist, so it was not imported.") from exc
+        raise BackupError(f"The backup contains references to records that do not exist, so it was not imported: {exc}") from exc
     except SQLAlchemyError as exc:
         db.rollback()
         _remove_files(written)
