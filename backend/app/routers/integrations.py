@@ -166,7 +166,7 @@ def google_disconnect(db: Session = Depends(get_db), owner: CloudUser | None = D
 # YouTube public API and OAuth
 # ---------------------------------------------------------
 
-@router.get("/integrations/youtube/status", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
+@router.get("/integrations/youtube/status", tags=["Integrations"])
 def youtube_status(db: Session = Depends(get_db)):
     return {
         "configured": youtube_api.is_configured(),
@@ -185,7 +185,6 @@ def youtube_status(db: Session = Depends(get_db)):
 @router.get(
     "/integrations/youtube/authorize",
     tags=["YouTube Studio"],
-    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_authorize(db: Session = Depends(get_db)):
     try:
@@ -202,7 +201,6 @@ def youtube_authorize(db: Session = Depends(get_db)):
 @router.get(
     "/integrations/youtube/callback",
     tags=["YouTube Studio"],
-    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_callback(
     code: str | None = Query(default=None),
@@ -238,7 +236,6 @@ def youtube_callback(
 @router.post(
     "/integrations/youtube/disconnect",
     tags=["YouTube Studio"],
-    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_disconnect(db: Session = Depends(get_db)):
     youtube_oauth.disconnect(db)
@@ -251,7 +248,6 @@ def youtube_disconnect(db: Session = Depends(get_db)):
 @router.post(
     "/youtube/channels/{channel_id}/sync",
     tags=["YouTube Studio"],
-    dependencies=[Depends(require_local_workspace)],
 )
 def youtube_sync(
     channel_id: int,
@@ -278,7 +274,7 @@ def youtube_sync(
 # YouTube channel tracking and private analytics
 # ---------------------------------------------------------
 
-@router.post("/youtube/channels/track", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
+@router.post("/youtube/channels/track", tags=["YouTube Studio"])
 def youtube_track_channel(
     payload: YouTubeTrackRequest,
     db: Session = Depends(get_db),
@@ -291,7 +287,7 @@ def youtube_track_channel(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
-@router.get("/youtube/channels/{channel_id}/analytics", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
+@router.get("/youtube/channels/{channel_id}/analytics", tags=["YouTube Studio"])
 def youtube_channel_analytics(
     channel_id: int,
     days: int = Query(default=28, ge=1, le=365),
@@ -322,7 +318,7 @@ def _all_channel_analytics(db: Session, days: int) -> tuple[list[dict], list[dic
     return results, errors
 
 
-@router.get("/youtube/analytics/overview", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
+@router.get("/youtube/analytics/overview", tags=["YouTube Studio"])
 def youtube_all_channels_analytics(
     days: int = Query(default=28, ge=1, le=365),
     db: Session = Depends(get_db),
@@ -349,7 +345,7 @@ def youtube_all_channels_analytics(
     }
 
 
-@router.get("/youtube/analytics/compare", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
+@router.get("/youtube/analytics/compare", tags=["YouTube Studio"])
 def youtube_compare_channels(
     days: int = Query(default=28, ge=1, le=365),
     db: Session = Depends(get_db),
@@ -367,7 +363,7 @@ def youtube_compare_channels(
     return {"period_days": days, "channels": comparison, "errors": errors}
 
 
-@router.post("/youtube/channels/sync-all", tags=["YouTube Studio"], dependencies=[Depends(require_local_workspace)])
+@router.post("/youtube/channels/sync-all", tags=["YouTube Studio"])
 def youtube_sync_all(db: Session = Depends(get_db)):
     channels = db.scalars(select(models.YouTubeChannel).order_by(models.YouTubeChannel.name)).all()
     results = []
