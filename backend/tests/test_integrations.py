@@ -237,7 +237,7 @@ def test_youtube_track_endpoint_uses_oauth_resolver(client, monkeypatch):
     monkeypatch.setattr(
         youtube_analytics,
         "track_channel",
-        lambda db, reference: {
+        lambda db, reference, owner_id=None: {
             "created": True,
             "message": "Channel added and verified.",
             "channel": {"id": 7, "name": "Example", "handle": "@example"},
@@ -260,7 +260,7 @@ def test_youtube_channel_comparison_empty(client):
 def test_youtube_track_by_handle_is_canonical_and_deduplicated(client, monkeypatch):
     from app.services import youtube_analytics, youtube_oauth
 
-    monkeypatch.setattr(youtube_oauth, "access_token", lambda db: "oauth-token")
+    monkeypatch.setattr(youtube_oauth, "access_token", lambda db, owner_id=None: "oauth-token")
     monkeypatch.setattr(
         youtube_analytics,
         "_oauth_get",
