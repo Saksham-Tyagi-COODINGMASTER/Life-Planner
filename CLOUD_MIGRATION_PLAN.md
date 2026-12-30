@@ -43,6 +43,7 @@
 - [x] Completed a tenancy surface audit in `docs/CLOUD_TENANCY_AUDIT.md`: inventoried all 32 ORM models, generic CRUD, core/media, dashboard, backup and integration boundaries; documented tenant-aware constraints and the safe migration sequence.\n- [x] Add nullable, indexed `owner_id` columns to 30 user-owned ORM models via migration 4; preserve existing local rows as ownerless and keep the shared exercise catalogue global.
 - [x] Add separate owner-keyed cloud profile/settings tables via migration 5 while preserving the legacy local profile/settings schema.
 - [x] Replace global daily-note/reflection/coding-profile/budget uniqueness with owner-scoped composite constraints plus partial local-only unique indexes via migration 7; preserve existing local uniqueness.
+- [x] Add private custom exercises and account-scoped name uniqueness while retaining the shared seeded catalogue (migrations 8–9).
 - [x] Scope generic CRUD list/get/create/update/delete to verified account ownership and validate tenant-owned foreign-key parents.
 - [x] Add cross-account CRUD regression coverage; propagate tenant ownership to recurring tasks and featured-photo updates.
 - [x] Scope core profile/settings/media/workspace paths and dashboard aggregates; add two-account regression coverage.
