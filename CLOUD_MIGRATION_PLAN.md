@@ -38,9 +38,9 @@
 - [x] Made the existing Focus Studio schema migration dialect-aware.
 - [x] Added bearer-token CORS support and initial fail-closed cloud-auth tests.
 - [x] Added Vercel SPA fallback and configurable external API origin; cloud API mode cannot silently fall back to browser-local storage.
-- [x] Added a startup guard: `LP_CLOUD_AUTH_ENABLED=true` currently stops startup because full tenant isolation is not implemented yet.
+- [x] Added a fail-closed startup gate: cloud mode remains disabled until live provider and managed-database verification plus full release checks are complete.
 - [x] Run the complete backend regression suite against PostgreSQL 16 in CI, in addition to SQLite; managed Supabase PostgreSQL staging verification remains pending.
-- [x] Completed a tenancy surface audit in `docs/CLOUD_TENANCY_AUDIT.md`: inventoried all 32 ORM models, generic CRUD, core/media, dashboard, backup and integration boundaries; documented tenant-aware constraints and the safe migration sequence.\n- [x] Add nullable, indexed `owner_id` columns to 30 user-owned ORM models via migration 4; preserve existing local rows as ownerless and keep the shared exercise catalogue global.
+- [x] Completed a tenancy surface audit in `docs/CLOUD_TENANCY_AUDIT.md`: inventoried all 32 ORM models, generic CRUD, core/media, dashboard, backup and integration boundaries; documented tenant-aware constraints and the safe migration sequence.\n- [x] Added nullable, indexed `owner_id` columns to 30 user-owned ORM models via migration 4; preserve existing local rows as ownerless and keep the shared exercise catalogue global.
 - [x] Add separate owner-keyed cloud profile/settings tables via migration 5 while preserving the legacy local profile/settings schema.
 - [x] Replace global daily-note/reflection/coding-profile/budget uniqueness with owner-scoped composite constraints plus partial local-only unique indexes via migration 7; preserve existing local uniqueness.
 - [x] Add private custom exercises and account-scoped name uniqueness while retaining the shared seeded catalogue (migrations 8–9).
@@ -56,7 +56,7 @@
 - [x] Add strict cloud-mode startup validation for PostgreSQL, Supabase URL/JWT issuer, private Storage credentials, Fernet key, HTTPS frontend CORS origin and no legacy Basic auth.
 - [ ] Live Supabase Auth/Storage and Google/YouTube provider verification, Vercel deployment and full two-account end-to-end tests.
 
-The branch now passes the complete backend regression suite against both SQLite and PostgreSQL 16 in GitHub Actions, plus frontend typecheck and production build. Tenant-aware CRUD, profile/settings, dashboard, private media, account-scoped backup/import/export, per-account integration credentials and frontend email/password sessions are implemented with local-mode compatibility preserved. This is still not a production-ready multi-user release: no live Supabase Auth/Storage or managed PostgreSQL project has been exercised; Google/YouTube OAuth staging, object-orphan reconciliation and complete two-account end-to-end checks remain. Cloud auth is off by default and startup now rejects incomplete or unsafe cloud configuration.
+The latest fully verified CI run passes the complete backend regression suite against both SQLite and PostgreSQL 16, plus frontend typecheck and production build. Subsequent media URL/cache hardening and documentation changes are in the next CI run. Tenant-aware CRUD, profile/settings, dashboard, private media, account-scoped backup/import/export, per-account integration credentials and frontend email/password sessions are implemented with local-mode compatibility preserved. This is still not a production-ready multi-user release: no live Supabase Auth/Storage or managed PostgreSQL project has been exercised; Google/YouTube OAuth staging, object-orphan reconciliation and complete two-account end-to-end checks remain. Cloud auth is off by default and startup now rejects incomplete or unsafe cloud configuration.
 
 ## Migration phases
 
@@ -96,7 +96,7 @@ The branch now passes the complete backend regression suite against both SQLite 
 - Add auth screens and protected application routes.
 - Add loading, expired-session, offline, and sync-error states.
 - Ensure the app never silently writes to browser-local storage while a cloud account is active.
-- Keep local export/import available for browser/device migration.
+- Keep local export/import available for browser/device migration; local ZIP export/replace must touch only ownerless workspace records, never cloud-owned rows.
 
 ### Phase 6 — Verification and release
 - Run frontend typecheck/build and full backend tests.
