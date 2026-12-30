@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .models import utcnow
 from .cloud_auth import CloudUser, get_tenant_owner
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 
 def _cast(column, raw: str) -> Any:
@@ -61,12 +61,17 @@ def build_crud_router(
 
     def _tenant_query(db: Session, owner: CloudUser | None):
         query = db.query(model)
+        if model.__name__ == "Exercise":
+            if owner is None:
+                return query.filter(model.owner_id.is_(None))
+            return query.filter(or_(
+                and_(model.is_custom.is_(False), model.owner_id.is_(None)),
+                and_(model.is_custom.is_(True), model.owner_id == owner.id),
+            ))
         if hasattr(model, "owner_id"):
             query = query.filter(model.owner_id == (owner.id if owner else None))
         elif owner is not None:
-            if model.__name__ != "Exercise":
-                raise HTTPException(status_code=503, detail="This resource is not tenant-ready.")
-            query = query.filter(model.is_custom.is_(False))
+            raise HTTPException(status_code=503, detail="This resource is not tenant-ready.")
         return query
 
     def _validate_parent_ownership(db: Session, data: dict, owner: CloudUser | None) -> None:
@@ -79,11 +84,16 @@ def build_crud_router(
                 parent = foreign_key.column.table
                 if "owner_id" not in parent.c:
                     continue
-                found = db.execute(
-                    select(parent.c.id).where(
-                        parent.c.id == data[column.name],
-                        parent.c.owner_id == owner.id,
+                parent_scope = (
+                    or_(
+                        and_(parent.c.is_custom.is_(False), parent.c.owner_id.is_(None)),
+                        and_(parent.c.is_custom.is_(True), parent.c.owner_id == owner.id),
                     )
+                    if parent.name == "exercises"
+                    else parent.c.owner_id == owner.id
+                )
+                found = db.execute(
+                    select(parent.c.id).where(parent.c.id == data[column.name], parent_scope)
                 ).first()
                 if found is None:
                     raise HTTPException(status_code=404, detail="Related record not found.")
@@ -116,6 +126,8 @@ def build_crud_router(
         _validate_parent_ownership(db, data, owner)
         if owner is not None:
             data["owner_id"] = owner.id
+            if model.__name__ == "Exercise":
+                data["is_custom"] = True
         obj = model(**data)
         db.add(obj)
         try:
@@ -136,7 +148,13 @@ def build_crud_router(
         if owner is not None and not hasattr(model, "owner_id"):
             raise HTTPException(status_code=403, detail="Shared catalogue entries are read-only.")
         obj = _get_or_404(db, item_id, owner)
+        if owner is not None and model.__name__ == "Exercise" and (not obj.is_custom or obj.owner_id != owner.id):
+            raise HTTPException(status_code=404, detail=f"Exercise {item_id} not found")
         changes = payload.model_dump(exclude_unset=True)
+        if owner is not None and model.__name__ == "Exercise":
+            if changes.get("is_custom") is False:
+                raise HTTPException(status_code=403, detail="Cloud custom exercises must remain private to their account.")
+            changes["is_custom"] = True
         _validate_parent_ownership(db, changes, owner)
         old_values = {column.name: getattr(obj, column.name) for column in columns}
         for key, value in changes.items():
@@ -159,6 +177,8 @@ def build_crud_router(
         if owner is not None and not hasattr(model, "owner_id"):
             raise HTTPException(status_code=403, detail="Shared catalogue entries are read-only.")
         obj = _get_or_404(db, item_id, owner)
+        if owner is not None and model.__name__ == "Exercise" and (not obj.is_custom or obj.owner_id != owner.id):
+            raise HTTPException(status_code=404, detail=f"Exercise {item_id} not found")
         if pre_delete:
             pre_delete(db, obj)
         db.delete(obj)
