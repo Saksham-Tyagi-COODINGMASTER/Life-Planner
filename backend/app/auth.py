@@ -1,7 +1,7 @@
-"""Optional single-user password for a planner that is reachable over a network.
+"""Optional single-user password for local or single-user network deployments.
 
-Set LP_PASSWORD to turn it on. The browser shows its own sign-in box (HTTP
-Basic), so this must only be exposed over HTTPS.
+This legacy HTTP Basic mode is separate from future Supabase email/password
+accounts. Do not configure LP_PASSWORD on a multi-account cloud deployment.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _signed_in(header: str) -> bool:
         return False
     try:
         user, _, password = base64.b64decode(token, validate=True).decode("utf-8").partition(":")
-    except ValueError:
+    except (ValueError, UnicodeDecodeError):
         return False
     user_ok = secrets.compare_digest(user.encode(), settings.username.encode())
     password_ok = secrets.compare_digest(password.encode(), settings.password.encode())
@@ -40,6 +40,12 @@ def _cross_site(request: Request) -> bool:
 
 
 def check_password_settings() -> None:
+    # Fail closed: enabling token auth before every data route is tenant-scoped
+    # would create the illusion of account isolation while leaving shared data.
+    if settings.cloud_auth_enabled:
+        raise RuntimeError(
+            "Cloud accounts are not ready: finish account ownership and route isolation before enabling LP_CLOUD_AUTH_ENABLED."
+        )
     if settings.require_password and not settings.password:
         raise RuntimeError("Set LP_PASSWORD before putting the planner online.")
     if settings.password and len(settings.password) < 12:
@@ -55,7 +61,7 @@ def install_auth(app: FastAPI) -> None:
         header = request.headers.get("authorization", "")
         if not _signed_in(header):
             if header:
-                await asyncio.sleep(1)  # slows down guessing
+                await asyncio.sleep(1)
             return PlainTextResponse(
                 "Sign in to open your planner.",
                 status_code=401,
