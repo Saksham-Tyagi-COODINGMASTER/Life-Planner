@@ -50,7 +50,7 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         assert client.patch("/api/profile", json={"photo_media_id": media.json()["id"]}).status_code == 200
         db = SessionLocal()
         try:
-            db.add(models.CloudAppSetting(owner_id=user_one.id, key="google_oauth_tokens", value={"_encrypted_tokens": "one-secret"}))
+            db.add(models.CloudAppSetting(owner_id=user_one.id, key="google_tokens", value={"_encrypted_tokens": "one-secret"}))
             db.commit()
         finally:
             db.close()
@@ -62,7 +62,7 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
         assert [row["title"] for row in parsed.data["tasks"]] == ["One's parent", "One's child"]
         assert len(parsed.files) == 1
         assert next(iter(parsed.files.values())) == png_bytes
-        assert "google_oauth_tokens" not in {row["key"] for row in parsed.data["app_settings"]}
+        assert not ({"google_tokens", "google_oauth_tokens", "youtube_oauth_tokens"} & {row["key"] for row in parsed.data["app_settings"]})
 
         app.dependency_overrides[get_tenant_owner] = lambda: user_two
         assert client.post("/api/profile", json={"name": "Account Two", "timezone": "UTC"}).status_code == 201
