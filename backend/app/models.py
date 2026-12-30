@@ -343,9 +343,13 @@ class SavingsGoal(Base):
 
 class Exercise(Base):
     __tablename__ = "exercises"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_exercise_owner_name"),
+        Index("uq_exercises_local_name", "name", unique=True, sqlite_where=text("owner_id IS NULL"), postgresql_where=text("owner_id IS NULL")),
+    )
     owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
     muscle_group: Mapped[str] = mapped_column(String(60), nullable=False)
     equipment: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
