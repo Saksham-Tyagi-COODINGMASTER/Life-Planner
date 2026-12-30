@@ -59,11 +59,20 @@ async def store_upload(db: Session, upload: UploadFile, kind: str = "image", own
         )
     mime, ext = detected
     settings.ensure_dirs()
-    filename = f"{uuid.uuid4().hex}{ext}"
-    target = (settings.media_dir / filename).resolve()
-    if target.parent != settings.media_dir.resolve():
-        raise HTTPException(status_code=400, detail="Invalid file path.")
-    target.write_bytes(data)
+    object_name = f"{uuid.uuid4().hex}{ext}"
+    filename = f"{owner_id}/{object_name}" if owner_id else object_name
+    if owner_id:
+        if not storage_ready():
+            raise HTTPException(
+                status_code=503,
+                detail="Cloud media storage is not configured. Uploads are disabled until private storage is ready.",
+            )
+        await upload_private_object(filename, data, mime)
+    else:
+        target = (settings.media_dir / filename).resolve()
+        if target.parent != settings.media_dir.resolve():
+            raise HTTPException(status_code=400, detail="Invalid file path.")
+        target.write_bytes(data)
     media = Media(
         owner_id=owner_id,
         filename=filename,
