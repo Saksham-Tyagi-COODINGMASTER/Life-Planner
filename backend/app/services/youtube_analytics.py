@@ -202,6 +202,7 @@ def channel_overview(db: Session, channel_id: str, days: int = 28, owner_id: str
     payload = _request(
         db, channel_id=channel_id, start_date=start_date, end_date=end_date,
         metrics="views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares",
+        owner_id=owner_id,
     )
     data = (_rows(payload) or [{}])[0]
     gained = int(data.get("subscribersGained", 0) or 0)
@@ -227,6 +228,7 @@ def daily_performance(db: Session, channel_id: str, days: int = 28, owner_id: st
     payload = _request(
         db, channel_id=channel_id, start_date=start_date, end_date=end_date,
         dimensions="day", metrics="views,estimatedMinutesWatched,subscribersGained,subscribersLost", sort="day",
+        owner_id=owner_id,
     )
     return _rows(payload)
 
@@ -238,12 +240,12 @@ def top_videos(db: Session, channel_id: str, days: int = 28, limit: int = 10, ow
     payload = _request(
         db, channel_id=channel_id, start_date=start_date, end_date=end_date,
         dimensions="video", metrics="views,estimatedMinutesWatched,averageViewDuration,likes,comments",
-        sort="-views", max_results=limit,
+        sort="-views", max_results=limit, owner_id=owner_id,
     )
     rows = _rows(payload)
     video_ids = [str(row.get("video")) for row in rows if row.get("video")]
     if video_ids:
-        token = youtube_oauth.access_token(db)
+        token = youtube_oauth.access_token(db, owner_id)
         details = _oauth_get(
             f"{DATA_API_URL}/videos", token,
             part="snippet", id=",".join(video_ids[:50]),
