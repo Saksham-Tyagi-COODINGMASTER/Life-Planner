@@ -73,6 +73,15 @@ def test_cloud_backup_export_replace_and_safety_snapshots_are_account_scoped(cli
             db.commit()
         finally:
             db.close()
+        db = SessionLocal()
+        try:
+            from sqlalchemy import select
+            assert db.scalar(select(models.CloudAppSetting).where(
+                models.CloudAppSetting.owner_id == user_two.id,
+                models.CloudAppSetting.key == "youtube_oauth_tokens",
+            )) is not None
+        finally:
+            db.close()
 
         imported = client.post(
             "/api/backup/import",
