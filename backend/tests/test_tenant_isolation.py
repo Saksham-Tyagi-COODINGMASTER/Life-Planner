@@ -85,3 +85,58 @@ def test_legacy_global_backup_and_integrations_fail_closed_in_cloud_mode(client,
     assert calendar.status_code == 503
     assert youtube.status_code == 503
     assert "account isolation" in backup.json()["detail"]
+
+def test_cloud_media_uses_private_storage_and_enforces_owner(client, png_bytes, monkeypatch):
+    import asyncio
+    from app.cloud_auth import get_tenant_owner
+    from app.main import app
+    from app import media_utils
+    from app.routers import core
+
+    user_one = CloudUser(id="11111111-1111-4111-8111-111111111111", email="one@example.test")
+    user_two = CloudUser(id="22222222-2222-4222-8222-222222222222", email="two@example.test")
+    stored = {}
+
+    async def fake_upload(path, data, mime):
+        stored[path] = (data, mime)
+
+    async def fake_download(path):
+        assert path in stored
+        return stored[path][0]
+
+    async def fake_delete(path):
+        stored.pop(path, None)
+
+    monkeypatch.setattr(media_utils, "storage_ready", lambda: True)
+    monkeypatch.setattr(media_utils, "upload_private_object", fake_upload)
+    monkeypatch.setattr(core, "download_private_object", fake_download)
+    monkeypatch.setattr(core, "delete_private_object", fake_delete)
+
+    app.dependency_overrides[get_tenant_owner] = lambda: user_one
+    try:
+        uploaded = client.post("/api/media", files={"file": ("private.png", png_bytes, "image/png")})
+        assert uploaded.status_code == 201, uploaded.text
+        media_id = uploaded.json()["id"]
+
+        db = __import__("app.database", fromlist=["SessionLocal"]).SessionLocal()
+        try:
+            row = db.get(models.Media, media_id)
+            assert row.owner_id == user_one.id
+            assert row.filename.startswith(f"{user_one.id}/")
+            assert not (media_utils.settings.media_dir / row.filename).exists()
+        finally:
+            db.close()
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_two
+        assert client.get(f"/api/media/{media_id}/file").status_code == 404
+        assert client.delete(f"/api/media/{media_id}").status_code == 404
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_one
+        downloaded = client.get(f"/api/media/{media_id}/file")
+        assert downloaded.status_code == 200
+        assert downloaded.content == png_bytes
+        assert downloaded.headers["cache-control"].startswith("private")
+        assert client.delete(f"/api/media/{media_id}").status_code == 200
+        assert not stored
+    finally:
+        app.dependency_overrides.pop(get_tenant_owner, None)
