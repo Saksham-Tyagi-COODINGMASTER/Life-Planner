@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { WorkspaceProvider, useWorkspace } from "./state/WorkspaceContext";
+import { AuthProvider, useAuth } from "./state/AuthContext";
+import Login from "./pages/Login";
 import { serverMode } from "./lib/api";
 import { ToastProvider, PageLoader, Button } from "./components/ui";
 import AppLayout from "./components/AppLayout";
@@ -31,7 +33,7 @@ import FocusPresets from "./pages/focus/Presets";
 import FocusHistory from "./pages/focus/History";
 import FocusSettings from "./pages/focus/FocusSettings";
 
-function Gateway() {
+function CloudProtected({ children }: { children: ReactNode }) {\n  const { ready, required, configured, session } = useAuth();\n  if (!ready) return <div className="flex min-h-screen items-center justify-center"><PageLoader label="Checking your account…" /></div>;\n  if (required && (!configured || !session)) return <Navigate to="/login" replace />;\n  return <>{children}</>;\n}\n\nfunction Gateway() {
   const { loading, error } = useWorkspace();
   if (loading) {
     return (
