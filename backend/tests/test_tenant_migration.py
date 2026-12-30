@@ -35,6 +35,7 @@ def test_shared_exercise_catalog_is_not_tenant_migrated():
 
 def test_owner_scoped_unique_migration_preserves_local_rules_and_allows_duplicate_tenant_values():
     import pytest
+    from datetime import date, datetime
     from sqlalchemy import MetaData, Table, UniqueConstraint
     from sqlalchemy.exc import IntegrityError
 
@@ -58,11 +59,11 @@ def test_owner_scoped_unique_migration_preserves_local_rules_and_allows_duplicat
 
     with engine.begin() as conn:
         conn.execute(old_tables["daily_notes"].insert(), {
-            "id": 1, "owner_id": None, "date": "2026-12-30", "content": "local", "updated_at": "2026-12-30 00:00:00"
+            "id": 1, "owner_id": None, "date": date(2026, 12, 30), "content": "local", "updated_at": datetime(2026, 12, 30)
         })
         conn.execute(old_tables["reflections"].insert(), {
             "id": 1, "owner_id": None, "kind": "monthly", "period": "2026-12",
-            "content": "", "wins": "", "challenges": "", "lessons": "", "updated_at": "2026-12-30 00:00:00"
+            "content": "", "wins": "", "challenges": "", "lessons": "", "updated_at": datetime(2026, 12, 30)
         })
         conn.execute(old_tables["coding_profiles"].insert(), {
             "id": 1, "owner_id": None, "platform": "leetcode", "handle": "local",
@@ -70,7 +71,7 @@ def test_owner_scoped_unique_migration_preserves_local_rules_and_allows_duplicat
         })
         conn.execute(old_tables["budgets"].insert(), {
             "id": 1, "owner_id": None, "category": "Food", "month": "2026-12",
-            "limit_amount": 100.0, "created_at": "2026-12-30 00:00:00"
+            "limit_amount": 100.0, "created_at": datetime(2026, 12, 30)
         })
 
     _m007_owner_scoped_uniqueness(engine)
