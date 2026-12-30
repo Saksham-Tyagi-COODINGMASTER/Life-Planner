@@ -9,6 +9,8 @@ from app import models
 from app.config import settings
 from cryptography.fernet import Fernet
 from app.database import SessionLocal
+from sqlalchemy import select
+
 from app.services import google_calendar
 
 
@@ -36,6 +38,12 @@ def test_google_calendar_oauth_tokens_state_and_events_are_account_scoped(monkey
 
         google_calendar._save_tokens(db, {"access_token": "one-token", "email": "one@gmail.test"}, user_one)
         google_calendar._save_tokens(db, {"access_token": "two-token", "email": "two@gmail.test"}, user_two)
+        stored_secret = db.scalar(select(models.CloudAppSetting).where(
+            models.CloudAppSetting.owner_id == user_one,
+            models.CloudAppSetting.key == "google_oauth_tokens",
+        ))
+        assert set(stored_secret.value) == {"_encrypted_tokens"}
+        assert "one" not in stored_secret.value["_encrypted_tokens"]
         db.add_all([
             models.CalendarEvent(owner_id=user_one, title="One event", start_at=datetime(2026, 12, 30), source="google", external_id="shared-google-id"),
             models.CalendarEvent(owner_id=user_two, title="Two event", start_at=datetime(2026, 12, 30), source="google", external_id="shared-google-id"),
