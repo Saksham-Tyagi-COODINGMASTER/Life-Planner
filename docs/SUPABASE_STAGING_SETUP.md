@@ -43,6 +43,7 @@ Set these as encrypted/server-only environment variables on the API host:
 - `LP_INTEGRATION_ENCRYPTION_KEY` (Fernet key generated with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`; keep it stable and server-only)
 - `SUPABASE_JWT_ISSUER`
 - `LP_DATABASE_URL` (managed PostgreSQL URL)
+- `LP_PUBLIC_URL` (public HTTPS origin of the FastAPI service; must match `VITE_API_BASE_URL` without a trailing slash)
 - `LP_CORS_ORIGINS` (exact Vercel origins)
 - `LP_CLOUD_AUTH_ENABLED=false` until the release gates in the migration plan are met
 
@@ -50,7 +51,7 @@ Set these as encrypted/server-only environment variables on the API host:
 
 Set only these frontend variables in Vercel:
 
-- `VITE_API_BASE_URL` (FastAPI API origin)
+- `VITE_API_BASE_URL` (FastAPI API origin; use the same origin as `LP_PUBLIC_URL`)
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
 - `VITE_REQUIRE_CLOUD_AUTH=true`
