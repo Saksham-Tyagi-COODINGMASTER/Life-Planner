@@ -293,6 +293,17 @@ def _apply_merge(db: Session, parsed, owner_id: str) -> dict[str, Any]:
                     if existing is not None:
                         bump(skipped, spec.name)
                         continue
+                elif spec.name == "exercises":
+                    existing = db.scalar(select(model).where(
+                        model.owner_id == owner_id,
+                        model.name == row["name"],
+                        model.is_custom.is_(True),
+                    ))
+                    if existing is not None:
+                        if old_id is not None:
+                            id_map[spec.name][old_id] = existing.id
+                        bump(skipped, spec.name)
+                        continue
                 elif spec.name == "media":
                     existing = db.scalar(select(model).where(model.owner_id == owner_id, model.sha256 == row["sha256"]))
                     if existing is not None:
