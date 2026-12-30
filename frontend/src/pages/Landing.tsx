@@ -134,6 +134,7 @@ export default function Landing() {
           ))}
         </nav>
       </div>
+      <footer className="px-6 pb-8 text-center text-xs text-ink-500"><Link to="/privacy" className="transition hover:text-ink-200">Privacy Policy</Link><span className="mx-3 text-ink-700">·</span><span>© {new Date().getFullYear()} Lifetime Planner</span></footer>
 
       {chosen && open !== null && (
         <div className="lp-detail" role="dialog" aria-modal="true" aria-label={chosen.name} onClick={close}>
