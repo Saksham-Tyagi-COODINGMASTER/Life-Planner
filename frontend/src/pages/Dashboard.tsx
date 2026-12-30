@@ -615,11 +615,13 @@ export default function Dashboard() {
       {/* Memories strip */}
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <Link to="/app/memories" className="card card-hover group relative flex min-h-[156px] items-center justify-between gap-4 overflow-hidden p-5">
-          <img
-            src="https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExdW5lNDNhYnpyeWE4OHdqb3VqYmd0NzBwbDJucmZrbjFncXU1NGd3eCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/j9E6whHPamxa5KpDQt/giphy.gif"
-            alt=""
+          <iframe
+            src="https://giphy.com/embed/j9E6whHPamxa5KpDQt"
+            title="World memories animated background"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55 transition duration-700 group-hover:scale-[1.03] group-hover:opacity-65"
+            tabIndex={-1}
+            className="pointer-events-none absolute inset-0 h-full w-full scale-[1.35] border-0 opacity-80"
+            allowFullScreen
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080c13]/95 via-[#080c13]/75 to-[#080c13]/25" />
           <div className="relative z-10">
