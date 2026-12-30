@@ -125,9 +125,8 @@ class Settings:
         return self.database_url.startswith(("postgresql://", "postgresql+"))
 
     def ensure_dirs(self) -> None:
-        # Cloud media will be moved to object storage in a later phase. Do not
-        # create local data directories when the deployment uses PostgreSQL.
-        if not self.is_postgres:
-            self.data_dir.mkdir(parents=True, exist_ok=True)
-            self.media_dir.mkdir(parents=True, exist_ok=True)
-            self.safety_backup_dir.mkdir(parents=True, exist_ok=True)
+        # Keep the existing local media and safety-backup paths available
+        # until the private object-storage migration is implemented.
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.media_dir.mkdir(parents=True, exist_ok=True)
+        self.safety_backup_dir.mkdir(parents=True, exist_ok=True)
