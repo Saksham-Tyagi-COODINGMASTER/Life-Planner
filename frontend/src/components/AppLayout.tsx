@@ -208,21 +208,10 @@ export default function AppLayout() {
   const dockItemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const [dockPill, setDockPill] = useState({ left: 0, width: 0, ready: false });
 
-  // Keep the old page on screen until the scribble has covered it.
+  // Render the active route immediately. Delaying outlet replacement can leave
+  // nested routes blank/stale during client-side navigation; the visual transition
+  // remains handled independently by ScribbleTransition.
   const outlet = useOutlet();
-  const [shownPath, setShownPath] = useState(location.pathname);
-  const shownOutlet = useRef(outlet);
-  if (shownPath === location.pathname) shownOutlet.current = outlet;
-
-  useEffect(() => {
-    if (shownPath === location.pathname) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => {
-      setShownPath(location.pathname);
-      window.scrollTo({ top: 0 });
-    }, still ? 0 : 900);
-    return () => window.clearTimeout(timer);
-  }, [location.pathname, shownPath]);
 
   const activeItem = useMemo(() => {
     const all = NAV_GROUPS.flatMap((g) => g.items);
@@ -352,8 +341,8 @@ export default function AppLayout() {
           </header>
 
           <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-            <div key={shownPath} className="animate-fade-in">
-              {shownOutlet.current}
+            <div className="animate-fade-in">
+              {outlet}
             </div>
           </main>
 
