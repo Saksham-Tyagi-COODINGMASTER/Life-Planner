@@ -170,10 +170,11 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
     id_map: dict[str, dict[int, int]] = {spec.name: {} for spec in TABLE_SPECS}
     try:
         db.execute(delete(models.CloudProfile).where(models.CloudProfile.owner_id == owner_id))
-        db.execute(delete(models.CloudAppSetting).where(
+        for setting in db.scalars(select(models.CloudAppSetting).where(
             models.CloudAppSetting.owner_id == owner_id,
-            models.CloudAppSetting.key.not_in(PRIVATE_CLOUD_SETTING_KEYS),
-        ))
+        )).all():
+            if setting.key not in PRIVATE_CLOUD_SETTING_KEYS:
+                db.delete(setting)
         for spec in reversed(TABLE_SPECS):
             if spec.name == "exercises":
                 continue
