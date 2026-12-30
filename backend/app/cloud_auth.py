@@ -1,9 +1,7 @@
 """Supabase access-token verification for future account-scoped API routes.
 
-This module deliberately does not protect routes by itself. A route must
-explicitly depend on get_current_user, and every database operation must
-then be scoped to the returned user's immutable subject ID. Cloud auth remains
-disabled until tenant ownership has been added to every data path.
+Routes use get_tenant_owner to select the verified account scope. Cloud mode
+is disabled by default and startup validates the required hosted-service secrets.
 """
 from __future__ import annotations
 
@@ -82,6 +80,11 @@ def get_tenant_owner(
 ) -> CloudUser | None:
     """Return verified cloud identity, or None for unchanged local mode."""
     if not settings.cloud_auth_enabled:
+        if credentials is not None and credentials.scheme.lower() == "bearer":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Cloud accounts are not enabled on this API deployment.",
+            )
         return None
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
