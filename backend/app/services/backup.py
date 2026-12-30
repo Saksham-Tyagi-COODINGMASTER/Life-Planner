@@ -106,14 +106,15 @@ def export_backup(db: Session) -> bytes:
     tables: dict[str, list[dict[str, Any]]] = {}
     for spec in TABLE_SPECS:
         query = select(spec.model)
-        if spec.name == "exercises":
+        if hasattr(spec.model, "owner_id"):
             query = query.where(spec.model.owner_id.is_(None))
         rows = db.scalars(query).all()
         tables[spec.name] = [_row_to_dict(spec.model, row) for row in rows]
 
     files_meta: list[dict[str, Any]] = []
     media_blobs: list[tuple[str, bytes]] = []
-    for media_row, media in zip(tables["media"], db.scalars(select(models.Media)).all(), strict=True):
+    local_media = db.scalars(select(models.Media).where(models.Media.owner_id.is_(None))).all()
+    for media_row, media in zip(tables["media"], local_media, strict=True):
         path = (settings.media_dir / media.filename).resolve()
         if path.parent != settings.media_dir.resolve() or not path.is_file():
             raise BackupError(
@@ -415,11 +416,11 @@ def _rewrite_json_ids(value: Any, id_map: dict[int, int]) -> Any:
 
 
 def _apply_replace(db: Session, parsed: ParsedBackup) -> dict[str, Any]:
-    old_media = [m.filename for m in db.scalars(select(models.Media)).all()]
+    old_media = [m.filename for m in db.scalars(select(models.Media).where(models.Media.owner_id.is_(None))).all()]
     written: list[str] = []
     try:
         for spec in reversed(TABLE_SPECS):
-            if spec.name == "exercises":
+            if hasattr(spec.model, "owner_id"):
                 db.execute(delete(spec.model).where(spec.model.owner_id.is_(None)))
             else:
                 db.execute(delete(spec.model))
@@ -498,7 +499,10 @@ def _apply_merge(db: Session, parsed: ParsedBackup) -> dict[str, Any]:
 
             if spec.name == "media":
                 for raw in rows:
-                    existing = db.scalar(select(models.Media).where(models.Media.sha256 == raw["sha256"]))
+                    existing = db.scalar(select(models.Media).where(
+                        models.Media.sha256 == raw["sha256"],
+                        models.Media.owner_id.is_(None),
+                    ))
                     if existing is not None:
                         id_map["media"][raw["id"]] = existing.id
                         bump(skipped, "media")
@@ -533,7 +537,7 @@ def _apply_merge(db: Session, parsed: ParsedBackup) -> dict[str, Any]:
                 if spec.natural and all(row.get(k) is not None for k in spec.natural):
                     filters = {k: row.get(k) for k in spec.natural}
                     match_query = select(spec.model).filter_by(**filters)
-                    if spec.name == "exercises":
+                    if hasattr(spec.model, "owner_id"):
                         match_query = match_query.where(spec.model.owner_id.is_(None))
                     matched = db.scalar(match_query)
                 if matched is not None:
