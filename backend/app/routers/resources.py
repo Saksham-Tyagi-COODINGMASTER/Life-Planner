@@ -166,8 +166,8 @@ def _calendar_post_update(
 ) -> None:
     if obj.external_id:
         google_calendar.update_event(db, obj, obj.owner_id)
-    elif google_calendar.status(db)["connected"]:
-        obj.external_id = google_calendar.create_event(db, obj)
+    elif google_calendar.status(db, obj.owner_id)["connected"]:
+        obj.external_id = google_calendar.create_event(db, obj, obj.owner_id)
 
 
 def _calendar_pre_delete(
