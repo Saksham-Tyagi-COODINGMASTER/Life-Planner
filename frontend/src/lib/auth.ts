@@ -78,7 +78,7 @@ export async function signInWithPassword(email: string, password: string): Promi
 }
 
 export async function signUpWithPassword(email: string, password: string): Promise<{ session: AuthSession | null; confirmationRequired: boolean }> {
-  const payload = await authRequest("signup", { email: email.trim(), password });
+  const redirectTo = `${window.location.origin}/login`;\n  const payload = await authRequest(`signup?redirect_to=${encodeURIComponent(redirectTo)}`, { email: email.trim(), password });
   const session = toSession(payload);
   if (session) writeSession(session);
   return { session, confirmationRequired: !session };
