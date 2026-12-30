@@ -240,9 +240,15 @@ def test_custom_exercises_are_private_and_shared_catalogue_is_read_only(client):
         second_id = second.json()["id"]
         assert second_id != first_id
 
+        # Each account sees the shared catalogue plus only its own custom rows.
+        app.dependency_overrides[get_tenant_owner] = lambda: user_one
         one_exercises = client.get("/api/exercises").json()
-        assert any(item["id"] == second_id for item in one_exercises) is False
         assert any(item["id"] == first_id for item in one_exercises) is True
+        assert any(item["id"] == second_id for item in one_exercises) is False
+        app.dependency_overrides[get_tenant_owner] = lambda: user_two
+        two_exercises = client.get("/api/exercises").json()
+        assert any(item["id"] == second_id for item in two_exercises) is True
+        assert any(item["id"] == first_id for item in two_exercises) is False
 
         app.dependency_overrides[get_tenant_owner] = lambda: user_one
         assert client.patch(f"/api/exercises/{first_id}", json={"description": "Updated"}).status_code == 200
