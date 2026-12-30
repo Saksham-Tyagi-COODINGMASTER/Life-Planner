@@ -44,69 +44,78 @@ def is_configured() -> bool:
     return bool(settings.google_client_id and settings.google_client_secret)
 
 
-def _tokens(db: Session) -> dict[str, Any] | None:
-    row = db.get(models.AppSetting, TOKEN_KEY)
-    if row is None or not isinstance(row.value, dict):
-        return None
-    return row.value
+def _setting(db: Session, key: str, owner_id: str | None = None):
+    if owner_id:
+        return db.scalar(select(models.CloudAppSetting).where(
+            models.CloudAppSetting.owner_id == owner_id,
+            models.CloudAppSetting.key == key,
+        ))
+    return db.get(models.AppSetting, key)
 
 
-def _save_tokens(db: Session, value: dict[str, Any] | None) -> None:
-    row = db.get(models.AppSetting, TOKEN_KEY)
-
+def _save_setting(db: Session, key: str, value: Any | None, owner_id: str | None = None) -> None:
+    row = _setting(db, key, owner_id)
     if value is None:
         if row is not None:
             db.delete(row)
         return
-
     if row is None:
-        db.add(models.AppSetting(key=TOKEN_KEY, value=value))
+        if owner_id:
+            db.add(models.CloudAppSetting(owner_id=owner_id, key=key, value=value))
+        else:
+            db.add(models.AppSetting(key=key, value=value))
     else:
         row.value = value
         row.updated_at = datetime.utcnow()
 
 
-def status(db: Session) -> dict[str, Any]:
-    tokens = _tokens(db)
+def owner_for_state(db: Session, state: str | None) -> str | None:
+    """Resolve an OAuth callback to the account that initiated it."""
+    if not state or not settings.cloud_auth_enabled:
+        return None
+    row = db.scalar(select(models.CloudAppSetting).where(
+        models.CloudAppSetting.key == STATE_KEY,
+        models.CloudAppSetting.value == state,
+    ))
+    if row is None or not row.updated_at or row.updated_at < datetime.utcnow() - timedelta(minutes=10):
+        return None
+    return row.owner_id
 
+
+def _tokens(db: Session, owner_id: str | None = None) -> dict[str, Any] | None:
+    row = _setting(db, TOKEN_KEY, owner_id)
+    if row is None or not isinstance(row.value, dict):
+        return None
+    return row.value
+
+
+def _save_tokens(db: Session, value: dict[str, Any] | None, owner_id: str | None = None) -> None:
+    _save_setting(db, TOKEN_KEY, value, owner_id)
+
+
+def status(db: Session, owner_id: str | None = None) -> dict[str, Any]:
+    tokens = _tokens(db, owner_id)
+    event_query = select(models.CalendarEvent.id).where(models.CalendarEvent.source == "google")
+    if owner_id:
+        event_query = event_query.where(models.CalendarEvent.owner_id == owner_id)
+    else:
+        event_query = event_query.where(models.CalendarEvent.owner_id.is_(None))
     return {
         "configured": is_configured(),
-        "connected": bool(
-            tokens
-            and (tokens.get("refresh_token") or tokens.get("access_token"))
-        ),
+        "connected": bool(tokens and (tokens.get("refresh_token") or tokens.get("access_token"))),
         "email": tokens.get("email") if tokens else None,
         "scope": tokens.get("scope") if tokens else None,
-        "synced_events": len(
-            db.scalars(
-                select(models.CalendarEvent.id).where(
-                    models.CalendarEvent.source == "google"
-                )
-            ).all()
-        ),
-        "setup_hint": (
-            None
-            if is_configured()
-            else "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env."
-        ),
+        "synced_events": len(db.scalars(event_query).all()),
+        "setup_hint": None if is_configured() else "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env.",
     }
 
 
-def authorize_url(db: Session) -> str:
+def authorize_url(db: Session, owner_id: str | None = None) -> str:
     if not is_configured():
         raise GoogleError("Google Calendar is not configured.")
-
     state = secrets.token_urlsafe(24)
-    row = db.get(models.AppSetting, STATE_KEY)
-
-    if row is None:
-        db.add(models.AppSetting(key=STATE_KEY, value=state))
-    else:
-        row.value = state
-        row.updated_at = datetime.utcnow()
-
+    _save_setting(db, STATE_KEY, state, owner_id)
     db.commit()
-
     params = {
         "client_id": settings.google_client_id,
         "redirect_uri": settings.google_redirect_uri,
@@ -117,23 +126,18 @@ def authorize_url(db: Session) -> str:
         "prompt": "consent",
         "state": state,
     }
-
     return f"{AUTH_URL}?{urlencode(params)}"
 
 
-def exchange_code(db: Session, code: str, state: str) -> None:
+def exchange_code(db: Session, code: str, state: str, owner_id: str | None = None) -> None:
     if not is_configured():
         raise GoogleError("Google Calendar is not configured.")
-
-    row = db.get(models.AppSetting, STATE_KEY)
+    row = _setting(db, STATE_KEY, owner_id)
     expected = row.value if row else None
-
-    if not expected or not state or not secrets.compare_digest(
-        str(expected), str(state)
-    ):
-        raise GoogleError(
-            "Google authorisation state did not match. Start again."
-        )
+    if not expected or not state or not secrets.compare_digest(str(expected), str(state)):
+        raise GoogleError("Google authorisation state did not match. Start again.")
+    if owner_id and (not row.updated_at or row.updated_at < datetime.utcnow() - timedelta(minutes=10)):
+        raise GoogleError("Google authorisation state expired. Start again.")
 
     try:
         response = httpx.post(
@@ -149,49 +153,31 @@ def exchange_code(db: Session, code: str, state: str) -> None:
         )
     except httpx.HTTPError as exc:
         raise GoogleError(f"Could not reach Google: {exc}", 502) from exc
-
     if response.status_code != 200:
-        raise GoogleError(
-            f"Google token exchange failed: {response.text[:200]}"
-        )
+        raise GoogleError(f"Google token exchange failed: {response.text[:200]}")
 
     payload = response.json()
-    previous = _tokens(db) or {}
-
+    previous = _tokens(db, owner_id) or {}
     tokens: dict[str, Any] = {
         "access_token": payload.get("access_token"),
-        "refresh_token": (
-            payload.get("refresh_token")
-            or previous.get("refresh_token")
-        ),
-        "expires_at": (
-            datetime.utcnow()
-            + timedelta(seconds=int(payload.get("expires_in", 3600)))
-        ).isoformat(),
+        "refresh_token": payload.get("refresh_token") or previous.get("refresh_token"),
+        "expires_at": (datetime.utcnow() + timedelta(seconds=int(payload.get("expires_in", 3600)))).isoformat(),
         "scope": payload.get("scope"),
         "email": previous.get("email"),
     }
-
     if tokens["access_token"]:
         try:
             info = httpx.get(
                 USERINFO_URL,
-                headers={
-                    "Authorization": f"Bearer {tokens['access_token']}"
-                },
+                headers={"Authorization": f"Bearer {tokens['access_token']}"},
                 timeout=10.0,
             )
             if info.status_code == 200:
                 tokens["email"] = info.json().get("email")
         except httpx.HTTPError:
             pass
-
-    _save_tokens(db, tokens)
-
-    state_row = db.get(models.AppSetting, STATE_KEY)
-    if state_row is not None:
-        db.delete(state_row)
-
+    _save_tokens(db, tokens, owner_id)
+    _save_setting(db, STATE_KEY, None, owner_id)
     db.commit()
 
 
