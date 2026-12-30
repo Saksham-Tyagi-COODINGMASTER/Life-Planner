@@ -9,7 +9,7 @@ export interface AuthSession {
 const STORAGE_KEY = "lp-cloud-auth-session";
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? "").replace(/\/+$/, "");
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? "";
-export const cloudAuthRequired = import.meta.env.VITE_REQUIRE_CLOUD_AUTH === "true";
+export const cloudAuthRequired = import.meta.env.VITE_REQUIRE_CLOUD_AUTH === "true" || Boolean(import.meta.env.VITE_API_BASE_URL);
 export const cloudAuthConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 function readSession(): AuthSession | null {
