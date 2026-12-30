@@ -153,11 +153,21 @@ def _m004_add_tenant_owner_columns(target: Engine) -> None:
             ))
 
 
+
+def _m005_cloud_profile_settings(target: Engine) -> None:
+    """Create separate account-owned profile/settings tables without changing local tables."""
+    Base.metadata.create_all(bind=target, tables=[
+        models.CloudProfile.__table__,
+        models.CloudAppSetting.__table__,
+    ])
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (1, "initial_schema", _m001_initial_schema),
     (2, "seed_exercise_library", _m002_seed_exercises),
     (3, "focus_studio_sessions", _m003_focus_studio_sessions),
     (4, "tenant_owner_columns", _m004_add_tenant_owner_columns),
+    (5, "cloud_profile_settings", _m005_cloud_profile_settings),
 ]
 
 
