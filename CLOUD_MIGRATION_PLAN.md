@@ -37,6 +37,7 @@
 - [x] Added the psycopg driver and server-side Supabase JWKS token-verification dependency.
 - [x] Made the existing Focus Studio schema migration dialect-aware.
 - [x] Added bearer-token CORS support and initial fail-closed cloud-auth tests.
+- [x] Added Vercel SPA fallback and configurable external API origin; cloud API mode cannot silently fall back to browser-local storage.
 - [x] Added a startup guard: `LP_CLOUD_AUTH_ENABLED=true` currently stops startup because full tenant isolation is not implemented yet.
 - [ ] Full PostgreSQL compatibility audit and live PostgreSQL migration tests.
 - [ ] Add account ownership to every user-owned table and scope every API/data path.
