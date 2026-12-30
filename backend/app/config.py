@@ -58,6 +58,12 @@ class Settings:
             or "http://127.0.0.1:8000"
         ).rstrip("/")
 
+        # OAuth callbacks are served by this backend, but users must return to
+        # the authenticated frontend origin after Google completes consent.
+        self.frontend_url = (
+            os.environ.get("LP_FRONTEND_URL", self.public_url).strip().rstrip("/")
+        )
+
         # Legacy single-workspace password mode. Cloud accounts use verified
         # Supabase access tokens instead; these modes must never be mixed.
         self.username = os.environ.get("LP_USERNAME", "admin")
