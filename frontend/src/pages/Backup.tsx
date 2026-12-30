@@ -17,6 +17,7 @@ import {
 import { api } from "../lib/api";
 import { cn, errorMessage, formatBytes, formatDateTime } from "../lib/format";
 import { useWorkspace } from "../state/WorkspaceContext";
+import { useAuth } from "../state/AuthContext";
 import {
   Badge,
   Button,
@@ -68,6 +69,7 @@ const TABLE_LABELS: Record<string, string> = {
 export default function Backup() {
   const { workspace, refreshWorkspace, saveSetting } = useWorkspace();
   const { toast } = useToast();
+  const { required: cloudRequired } = useAuth();
 
   const [exporting, setExporting] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -95,38 +97,38 @@ export default function Backup() {
     void loadSafety();
   }, []);
 
+  const saveArchive = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+
   const exportBackup = async () => {
     setExporting(true);
     try {
-      const response = await fetch(api.exportBackupUrl);
-      if (!response.ok) {
-        let message = `Export failed (${response.status})`;
-        try {
-          const body = await response.json();
-          if (body?.detail) message = String(body.detail);
-        } catch {
-          /* ignore */
-        }
-        throw new Error(message);
-      }
-      const blob = await response.blob();
-      const disposition = response.headers.get("content-disposition") || "";
-      const match = /filename="([^"]+)"/.exec(disposition);
-      const filename = response.headers.get("x-backup-filename") || match?.[1] || "lifetime-planner-backup.zip";
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      const { blob, filename } = await api.downloadBackup();
+      saveArchive(blob, filename);
       await saveSetting("last_export_at", new Date().toISOString()).catch(() => undefined);
       toast(`Backup downloaded: ${filename} (${formatBytes(blob.size)})`);
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {
       setExporting(false);
+    }
+  };
+
+  const downloadSafety = async (name: string) => {
+    try {
+      const { blob, filename } = await api.downloadSafetyBackup(name);
+      saveArchive(blob, filename);
+      toast(`Safety backup downloaded: ${filename}`);
+    } catch (err) {
+      toast(errorMessage(err), "error");
     }
   };
 
@@ -409,8 +411,8 @@ export default function Backup() {
           {result.safety_backup && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber/25 bg-amber/[0.05] px-3.5 py-3 text-xs text-amber">
               <ShieldCheck size={15} />
-              <span>Safety backup saved on this computer:</span>
-              <a href={`/api/backup/safety-backups/${result.safety_backup}`} className="font-semibold underline decoration-amber/50 hover:text-ink-100">{result.safety_backup}</a>
+              <span>{cloudRequired ? "Safety backup saved in your private cloud storage:" : "Safety backup saved on this computer:"}</span>
+              <button type="button" onClick={() => void downloadSafety(result.safety_backup!)} className="font-semibold underline decoration-amber/50 hover:text-ink-100">{result.safety_backup}</button>
             </div>
           )}
         </Card>
@@ -421,7 +423,7 @@ export default function Backup() {
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-200"><HardDrive size={15} className="text-amber" /> Automatic safety backups</h2>
-              <p className="mt-0.5 text-[11px] text-ink-500">Created on this computer before every replace-import. Download one and import it to roll back.</p>
+              <p className="mt-0.5 text-[11px] text-ink-500">{cloudRequired ? "Stored privately in your account before every replace-import. Download one and import it to roll back." : "Created on this computer before every replace-import. Download one and import it to roll back."}</p>
             </div>
             <Button variant="ghost" size="sm" icon={<RefreshCw size={13} />} onClick={() => void loadSafety()}>Refresh</Button>
           </div>
@@ -437,7 +439,7 @@ export default function Backup() {
                     <p className="truncate font-mono text-xs text-ink-200">{backup.name}</p>
                     <p className="mt-0.5 text-[11px] text-ink-500">{formatDateTime(backup.created_at)} · {formatBytes(backup.size)}</p>
                   </div>
-                  <a href={`/api/backup/safety-backups/${backup.name}`} className="btn-secondary px-3 py-1.5 text-xs"><Download size={13} /> Download</a>
+                  <button type="button" onClick={() => void downloadSafety(backup.name)} className="btn-secondary px-3 py-1.5 text-xs"><Download size={13} /> Download</button>
                 </div>
               ))}
             </div>
