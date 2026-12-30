@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Callable
 
-from sqlalchemy import inspect, text
+from sqlalchemy import MetaData, Table, inspect, text
 from sqlalchemy.engine import Engine
 
 from . import models  # noqa: F401
@@ -167,6 +167,53 @@ def _m006_cloud_safety_backups(target: Engine) -> None:
     Base.metadata.create_all(bind=target, tables=[models.CloudSafetyBackup.__table__])
 
 
+def _m007_owner_scoped_uniqueness(target: Engine) -> None:
+    """Replace global per-workspace uniqueness with tenant + local partial uniqueness."""
+    definitions = {
+        "daily_notes": ("daily_notes_date_key", "uq_daily_note_owner_date", "owner_id, date"),
+        "reflections": ("uq_reflection_period", "uq_reflection_owner_period", "owner_id, kind, period"),
+        "coding_profiles": ("coding_profiles_platform_key", "uq_coding_profile_owner_platform", "owner_id, platform"),
+        "budgets": ("uq_budget_category_month", "uq_budget_owner_category_month", "owner_id, category, month"),
+    }
+    inspector = inspect(target)
+    if target.dialect.name == "sqlite":
+        for table_name in definitions:
+            if not inspector.has_table(table_name):
+                continue
+            table = Base.metadata.tables[table_name]
+            backup_name = f"{table_name}_m007_backup"
+            with target.begin() as conn:
+                conn.execute(text(f"DROP TABLE IF EXISTS {backup_name}"))
+                conn.execute(text(f"CREATE TABLE {backup_name} AS SELECT * FROM {table_name}"))
+                conn.execute(text(f"DROP TABLE {table_name}"))
+            table.create(bind=target, checkfirst=False)
+            columns = ", ".join(column.name for column in table.columns)
+            with target.begin() as conn:
+                conn.execute(text(
+                    f"INSERT INTO {table_name} ({columns}) SELECT {columns} FROM {backup_name}"
+                ))
+                conn.execute(text(f"DROP TABLE {backup_name}"))
+    elif target.dialect.name == "postgresql":
+        with target.begin() as conn:
+            for table_name, (old_constraint, new_constraint, columns) in definitions.items():
+                if not inspector.has_table(table_name):
+                    continue
+                conn.execute(text(
+                    f"ALTER TABLE {table_name} DROP CONSTRAINT IF EXISTS {old_constraint}"
+                ))
+                conn.execute(text(
+                    f"ALTER TABLE {table_name} ADD CONSTRAINT {new_constraint} UNIQUE ({columns})"
+                ))
+        for table_name in definitions:
+            if inspector.has_table(table_name):
+                for index in Base.metadata.tables[table_name].indexes:
+                    index.create(bind=target, checkfirst=True)
+    else:
+        raise RuntimeError("Tenant uniqueness migration supports SQLite and PostgreSQL only.")
+
+
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (1, "initial_schema", _m001_initial_schema),
     (2, "seed_exercise_library", _m002_seed_exercises),
@@ -174,6 +221,7 @@ MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (4, "tenant_owner_columns", _m004_add_tenant_owner_columns),
     (5, "cloud_profile_settings", _m005_cloud_profile_settings),
     (6, "cloud_safety_backups", _m006_cloud_safety_backups),
+    (7, "owner_scoped_uniqueness", _m007_owner_scoped_uniqueness),
 ]
 
 
