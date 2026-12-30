@@ -107,3 +107,7 @@ The current application is a single-workspace design with globally addressed rec
 - [x] Legacy backup/import/safety-backup endpoints return 503 in cloud-account mode rather than risk cross-account export or destructive replacement.
 - [x] Legacy integration endpoints (Google Calendar, YouTube and coding-platform sync) return 503 in cloud-account mode until credentials, callbacks, and direct queries are tenant-scoped.
 - [ ] Replace these temporary guards with account-owned backup/import/export and per-account integration credentials before enabling cloud auth.
+
+
+### Frontend email/password session foundation
+The React client now includes Supabase email/password sign-up and sign-in through the Supabase Auth REST endpoints (no Google account login), refresh-token handling, authenticated API bearer headers, protected planner/onboarding routes, a sign-out control, and a cloud-aware landing page. Setting `VITE_API_BASE_URL` automatically requires cloud sign-in; configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Vercel environment variables. This is client wiring only: it has not been validated against a live Supabase project, and cloud auth must remain disabled until all remaining backend ownership and private-media requirements are complete.
