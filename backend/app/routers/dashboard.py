@@ -11,11 +11,24 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..database import get_db
+from ..cloud_auth import CloudUser, get_tenant_owner
 from ..schemas import ProfileRead
 
 router = APIRouter(tags=["Dashboard"])
 
 TOPIC_LIMIT = 8
+
+
+def _owned(statement, model, owner: CloudUser | None):
+    if not hasattr(model, "owner_id"):
+        return statement
+    return statement.where(model.owner_id == owner.id) if owner else statement.where(model.owner_id.is_(None))
+
+
+def _profile_for(db: Session, owner: CloudUser | None):
+    if owner is None:
+        return db.get(models.Profile, 1)
+    return db.scalar(select(models.CloudProfile).where(models.CloudProfile.owner_id == owner.id))
 
 
 def _iso(value: Any) -> Any:
@@ -49,17 +62,17 @@ def _compute_streak(days: set[date], today: date) -> tuple[int, int]:
 
 
 @router.get("/dashboard")
-def get_dashboard(db: Session = Depends(get_db)):
+def get_dashboard(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     today = date.today()
     now = datetime.now()
     week_start_date = today - timedelta(days=today.weekday())
     month = today.strftime("%Y-%m")
     year = str(today.year)
 
-    profile = db.get(models.Profile, 1)
+    profile = _profile_for(db, owner)
 
     # ---------------- tasks
-    tasks = db.scalars(select(models.Task)).all()
+    tasks = db.scalars(_owned(select(models.Task), models.Task, owner)).all()
     tasks_today = [t for t in tasks if t.due_date and t.due_date.date() == today and t.parent_id is None]
     done_today = [t for t in tasks if t.completed and t.completed_at and t.completed_at.date() == today and t.parent_id is None]
     overdue = [t for t in tasks if not t.completed and t.due_date and t.due_date < now and t.parent_id is None]
