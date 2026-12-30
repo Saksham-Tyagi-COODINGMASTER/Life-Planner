@@ -32,6 +32,8 @@ def client():
 def clear_workspace() -> None:
     db = SessionLocal()
     try:
+        db.execute(delete(models.CloudProfile))
+        db.execute(delete(models.CloudAppSetting))
         for spec in reversed(TABLE_SPECS):
             if spec.name == "exercises":
                 continue  # the seeded exercise library stays available
