@@ -80,3 +80,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 - No cloud object storage is configured.
 - No email/password UI or session refresh exists.
 - Do not set `LP_CLOUD_AUTH_ENABLED=true` or deploy this branch as a multi-user service yet.
+
+
+### Legacy global services: explicit cloud-mode guard
+Backup export/preview/import, browser import, and local safety-backup listing/download still rely on workspace-global assumptions. Rather than expose or overwrite another account's records, the entire backup router now returns HTTP 503 whenever cloud auth is enabled. Google Calendar, YouTube OAuth/analytics/channel sync, and coding-platform sync routes are similarly guarded because their current service layer uses global settings/tokens or unscoped direct queries. Local mode remains unchanged. These are temporary safety gates, not completed cloud implementations.
