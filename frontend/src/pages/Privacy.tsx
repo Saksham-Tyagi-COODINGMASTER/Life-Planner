@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, ShieldCheck, LockKeyhole, Database, CalendarDays, Youtube, Mail } from "lucide-react";
+import { ArrowLeft, ShieldCheck, LockKeyhole, Database, CalendarDays, Mail } from "lucide-react";
 
 const sections = [
   { id: "information", title: "1. Information we collect", body: <>
