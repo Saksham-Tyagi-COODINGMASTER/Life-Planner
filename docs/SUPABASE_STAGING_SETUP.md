@@ -46,7 +46,8 @@ Set these as encrypted/server-only environment variables on the API host:
 - `LP_DATABASE_URL` (managed PostgreSQL URL with `sslmode=require` or stricter)
 - `LP_PUBLIC_URL` (public HTTPS origin of the FastAPI service; must match `VITE_API_BASE_URL` without a trailing slash)
 - `LP_CORS_ORIGINS` (exact HTTPS Vercel origins)
-- `LP_CLOUD_AUTH_ENABLED=false` until the release gates in the migration plan are met
+- `LP_CLOUD_AUTH_ENABLED=false` during staging setup
+- `LP_CLOUD_RELEASE_APPROVED=false` until all live staging checks pass; set true only for an explicitly approved release
 
 ## 5. Configure Vercel
 
@@ -61,7 +62,7 @@ Do not add `SUPABASE_SERVICE_ROLE_KEY` to Vercel's frontend build environment.
 
 ## 6. Staging verification still required
 
-Before enabling cloud mode, verify with a real staging project:
+Before setting `LP_CLOUD_AUTH_ENABLED=true` and `LP_CLOUD_RELEASE_APPROVED=true`, verify with a real staging project:
 
 - Email sign-up, confirmation redirect, sign-in, refresh, sign-out and expired-session handling.
 - Two separate accounts cannot read, download, delete, import or list each other's media/backups.
