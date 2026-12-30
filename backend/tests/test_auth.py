@@ -65,7 +65,7 @@ def test_cloud_auth_startup_rejects_sqlite_and_missing_storage_secrets(monkeypat
     monkeypatch.setattr(settings, "_database_url", "sqlite:///./planner.db")
     with pytest.raises(RuntimeError, match="PostgreSQL"):
         check_password_settings()
-    monkeypatch.setattr(settings, "_database_url", "postgresql+psycopg://planner:secret@db.example.test:5432/planner")
+    monkeypatch.setattr(settings, "_database_url", "postgresql+psycopg://planner:secret@db.example.test:5432/planner?sslmode=require")
     monkeypatch.setattr(settings, "supabase_service_role_key", "")
     with pytest.raises(RuntimeError, match="service-role"):
         check_password_settings()
