@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .. import models
@@ -11,6 +11,7 @@ from ..cloud_auth import CloudUser, get_tenant_owner
 from ..config import settings
 from ..database import Base, engine, get_db
 from ..media_utils import media_path, store_upload
+from ..storage import download_private_object, delete_private_object
 from ..migrations import current_version
 from ..schemas import MediaRead, Message, ProfileCreate, ProfileRead, ProfileUpdate, SettingRead, SettingWrite
 router = APIRouter()
@@ -88,15 +89,22 @@ async def upload_video(file: UploadFile = File(...), db: Session = Depends(get_d
     return _serialize_media(await store_upload(db, file, kind="video", owner_id=owner.id if owner else None))
 
 @router.get("/media/{media_id}/file")
-def get_media_file(media_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+async def get_media_file(media_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     media = _owned_media(db, media_id, owner)
     if media is None: raise HTTPException(status_code=404, detail="Media not found.")
+    headers = {"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"}
+    if owner:
+        # The database lookup is owner-scoped; also reject malformed object keys.
+        if not media.filename.startswith(f"{owner.id}/"):
+            raise HTTPException(status_code=404, detail="Media not found.")
+        content = await download_private_object(media.filename)
+        return Response(content=content, media_type=media.mime, headers=headers)
     path = media_path(media.filename)
     if not path.is_file(): raise HTTPException(status_code=404, detail="Media file is missing from disk.")
-    return FileResponse(path, media_type=media.mime, headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+    return FileResponse(path, media_type=media.mime, headers=headers)
 
 @router.delete("/media/{media_id}", response_model=Message)
-def delete_media(media_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+async def delete_media(media_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     media = _owned_media(db, media_id, owner)
     if media is None: raise HTTPException(status_code=404, detail="Media not found.")
     profile = _profile(db, owner)
@@ -107,8 +115,13 @@ def delete_media(media_id: int, db: Session = Depends(get_db), owner: CloudUser 
     else: pq = pq.where(models.Photo.owner_id.is_(None)); mq = mq.where(models.Memory.owner_id.is_(None))
     if db.scalar(pq): raise HTTPException(status_code=409, detail="This image is used by a Photo of the Month entry.")
     if any(media_id in (m.media_ids or []) for m in db.scalars(mq).all()): raise HTTPException(status_code=409, detail="This image is used by a World Memory.")
-    path = media_path(media.filename)
-    if path.is_file(): path.unlink()
+    if owner:
+        if not media.filename.startswith(f"{owner.id}/"):
+            raise HTTPException(status_code=404, detail="Media not found.")
+        await delete_private_object(media.filename)
+    else:
+        path = media_path(media.filename)
+        if path.is_file(): path.unlink()
     db.delete(media); db.commit()
     return Message(message="Media deleted")
 
