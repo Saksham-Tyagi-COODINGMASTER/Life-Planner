@@ -102,7 +102,7 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   }, [...deps, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  const setDataPublic = useCallback((value: T | null) => setData(value), []);
+  const setDataPublic = useCallback((value: React.SetStateAction<T | null>) => setData(value), []);
   return { data, loading, error, reload, setData: setDataPublic };
 }
 
