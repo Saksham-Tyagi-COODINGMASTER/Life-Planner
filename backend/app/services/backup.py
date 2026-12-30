@@ -105,7 +105,10 @@ def _sha256(data: bytes) -> str:
 def export_backup(db: Session) -> bytes:
     tables: dict[str, list[dict[str, Any]]] = {}
     for spec in TABLE_SPECS:
-        rows = db.scalars(select(spec.model)).all()
+        query = select(spec.model)
+        if spec.name == "exercises":
+            query = query.where(spec.model.owner_id.is_(None))
+        rows = db.scalars(query).all()
         tables[spec.name] = [_row_to_dict(spec.model, row) for row in rows]
 
     files_meta: list[dict[str, Any]] = []
@@ -416,7 +419,10 @@ def _apply_replace(db: Session, parsed: ParsedBackup) -> dict[str, Any]:
     written: list[str] = []
     try:
         for spec in reversed(TABLE_SPECS):
-            db.execute(delete(spec.model))
+            if spec.name == "exercises":
+                db.execute(delete(spec.model).where(spec.model.owner_id.is_(None)))
+            else:
+                db.execute(delete(spec.model))
         db.flush()
 
         for spec in TABLE_SPECS:
@@ -526,7 +532,10 @@ def _apply_merge(db: Session, parsed: ParsedBackup) -> dict[str, Any]:
                 matched = None
                 if spec.natural and all(row.get(k) is not None for k in spec.natural):
                     filters = {k: row.get(k) for k in spec.natural}
-                    matched = db.scalar(select(spec.model).filter_by(**filters))
+                    match_query = select(spec.model).filter_by(**filters)
+                    if spec.name == "exercises":
+                        match_query = match_query.where(spec.model.owner_id.is_(None))
+                    matched = db.scalar(match_query)
                 if matched is not None:
                     if old_id is not None:
                         id_map[spec.name][old_id] = matched.id
