@@ -56,7 +56,9 @@ function Cover({ c, i }: { c: Chapter; i: number }) {
 
 export default function Landing() {
   const { workspace } = useWorkspace();
+  const { required, session } = useAuth();
   const returning = Boolean(workspace?.profile_exists);
+  const startPath = required ? (session ? "/onboarding" : "/login?mode=signup") : "/onboarding";
   const [open, setOpen] = useState<number | null>(null);
   const from = useRef<DOMRect | null>(null);
   const big = useRef<HTMLDivElement | null>(null);
