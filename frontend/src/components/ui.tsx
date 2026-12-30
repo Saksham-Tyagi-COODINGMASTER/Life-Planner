@@ -1,4 +1,5 @@
 import { Odometer } from "./effects";
+import { Orb } from "@yogesharc/thinking-orbs";
 import {
   createContext,
   useCallback,
@@ -19,7 +20,6 @@ import {
   CheckCircle2,
   ImagePlus,
   Info,
-  Loader2,
   UploadCloud,
   X,
   XCircle,
@@ -102,7 +102,7 @@ export function useToast(): ToastContextValue {
 
 /* ------------------------------------------------------------------ primitives */
 export function Spinner({ size = 18, className }: { size?: number; className?: string }) {
-  return <Loader2 size={size} className={cn("animate-spin", className)} />;
+  return <Orb state="working" size={size} speed={1.15} label="Loading" className={cn("text-accent", className)} />;
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
