@@ -1,6 +1,6 @@
 # Cloud tenancy audit
 
-Status: design/audit checkpoint. This document is intentionally conservative: it records the current data surface before any account-ownership migration is applied. Cloud account mode remains disabled.
+Status: schema groundwork in progress. Nullable owner keys and indexes have been added to the 30 user-owned ORM models that can safely receive them. This is not route-level isolation; cloud account mode remains disabled.
 
 ## Non-negotiable isolation rule
 
@@ -69,7 +69,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 
 ## Migration strategy
 
-1. Create a cloud-only schema migration after deciding the ownership key type and how to represent the shared exercise catalogue. Do not retrofit non-null ownership into existing local SQLite databases without a tested data-preserving migration.
+1. Add nullable indexed owner keys in a backward-compatible migration; follow with a separate migration for profile/settings and tenant-aware uniqueness constraints. Do not retrofit non-null ownership into existing local SQLite databases without a tested data-preserving migration.
 2. Use the Supabase Auth UUID subject as the owner key (validated as UUID), indexed on all tenant tables. For local mode, preserve the existing ownerless SQLite schema/behavior through an explicit compatibility path or separate metadata strategy; do not silently mix cloud and local rows.
 3. Replace global unique constraints with owner-scoped composite constraints where appropriate.
 4. Apply authentication and owner scoping to every route in one coordinated release. Keep the startup guard closed until route coverage tests pass.
@@ -78,7 +78,9 @@ Google Calendar and YouTube are optional product integrations, not account login
 
 ## Explicitly not complete
 
-- No ownership columns or route guards have been activated by this audit.
+- Migration 4 adds nullable `owner_id` columns and indexes to 30 user-owned tables; existing local rows remain `NULL` and local behavior is unchanged. The shared `exercises` catalogue is deliberately excluded.
+- `Profile` and `AppSetting` are not yet tenant-keyed because their singleton/key-only primary-key assumptions require a dedicated schema migration.
+- No request-level owner filtering or route guards have been activated.
 - PostgreSQL compatibility has not been proven for all model types, migrations or queries.
 - No cloud object storage is configured.
 - No email/password UI or session refresh exists.
