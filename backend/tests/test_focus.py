@@ -5,7 +5,7 @@ import io
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app.config import settings
 from app.database import engine
@@ -22,7 +22,7 @@ def now_iso() -> str:
 def test_focus_schema_columns_and_migration_version(client):
     with engine.connect() as conn:
         version = conn.execute(text("SELECT MAX(version) FROM schema_migrations")).scalar()
-        columns = {row[1] for row in conn.execute(text("PRAGMA table_info(focus_sessions)")).fetchall()}
+        columns = {column["name"] for column in inspect(engine).get_columns("focus_sessions")}
     assert version is not None and version >= 3
     assert {"session_type", "status", "task_id", "subject", "notes", "tags"} <= columns
 
