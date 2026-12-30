@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, urlparse
 
+from app import models
 from app.config import settings
 from cryptography.fernet import Fernet
 from app.database import SessionLocal
