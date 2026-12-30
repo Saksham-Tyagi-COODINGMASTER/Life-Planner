@@ -162,12 +162,18 @@ def _m005_cloud_profile_settings(target: Engine) -> None:
     ])
 
 
+def _m006_cloud_safety_backups(target: Engine) -> None:
+    """Create account-scoped safety backup metadata without touching local snapshots."""
+    Base.metadata.create_all(bind=target, tables=[models.CloudSafetyBackup.__table__])
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (1, "initial_schema", _m001_initial_schema),
     (2, "seed_exercise_library", _m002_seed_exercises),
     (3, "focus_studio_sessions", _m003_focus_studio_sessions),
     (4, "tenant_owner_columns", _m004_add_tenant_owner_columns),
     (5, "cloud_profile_settings", _m005_cloud_profile_settings),
+    (6, "cloud_safety_backups", _m006_cloud_safety_backups),
 ]
 
 
