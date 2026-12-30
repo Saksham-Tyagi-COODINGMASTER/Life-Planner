@@ -31,6 +31,7 @@ def test_youtube_oauth_and_tracked_channels_are_account_scoped(monkeypatch):
 
         youtube_oauth._save_tokens(db, {"access_token": "one", "email": "one@gmail.test"}, user_one)
         youtube_oauth._save_tokens(db, {"access_token": "two", "email": "two@gmail.test"}, user_two)
+        db.flush()
         stored_secret = db.scalar(select(models.CloudAppSetting).where(
             models.CloudAppSetting.owner_id == user_one,
             models.CloudAppSetting.key == "youtube_oauth_tokens",
