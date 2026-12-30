@@ -95,3 +95,9 @@ def test_cloud_auth_requires_explicit_release_approval(monkeypatch):
     monkeypatch.setattr(settings, "cloud_release_approved", False)
     with pytest.raises(RuntimeError, match="release-gated"):
         check_password_settings()
+
+def test_cloud_auth_requires_explicit_release_approval(monkeypatch):
+    monkeypatch.setattr(settings, "cloud_auth_enabled", True)
+    monkeypatch.setattr(settings, "cloud_release_approved", False)
+    with pytest.raises(RuntimeError, match="release-gated"):
+        check_password_settings()
