@@ -21,6 +21,13 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..config import settings
 from ..services.backup import BackupError, TABLE_SPECS, SPEC_BY_NAME, _iso, _row_to_dict, _sha256
+PRIVATE_CLOUD_SETTING_KEYS = {
+    "google_oauth_tokens", "google_oauth_state",
+    "google_calendar_sync_token", "google_calendar_sync_version",
+    "youtube_oauth_tokens", "youtube_oauth_state",
+}
+
+
 from ..storage import (
     delete_private_object_sync,
     download_private_object_sync,
@@ -53,6 +60,8 @@ def export_cloud_backup(db: Session, owner_id: str) -> bytes:
     for spec in TABLE_SPECS:
         model = _model(spec, owner_id)
         rows = db.scalars(_owned_query(model, owner_id)).all()
+        if spec.name == "app_settings":
+            rows = [row for row in rows if row.key not in PRIVATE_CLOUD_SETTING_KEYS]
         serialized = []
         for row in rows:
             item = _row_to_dict(model, row)
@@ -161,7 +170,10 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
     id_map: dict[str, dict[int, int]] = {spec.name: {} for spec in TABLE_SPECS}
     try:
         db.execute(delete(models.CloudProfile).where(models.CloudProfile.owner_id == owner_id))
-        db.execute(delete(models.CloudAppSetting).where(models.CloudAppSetting.owner_id == owner_id))
+        db.execute(delete(models.CloudAppSetting).where(
+            models.CloudAppSetting.owner_id == owner_id,
+            models.CloudAppSetting.key.not_in(PRIVATE_CLOUD_SETTING_KEYS),
+        ))
         for spec in reversed(TABLE_SPECS):
             if spec.name == "exercises":
                 continue
@@ -179,6 +191,8 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
                 row = dict(raw_data)
                 old_id = row.pop("id", None)
                 row.pop("owner_id", None)
+                if spec.name == "app_settings" and row.get("key") in PRIVATE_CLOUD_SETTING_KEYS:
+                    continue
                 if spec.name == "media":
                     filename = _upload_media(owner_id, row, parsed.files[old_id])
                     uploaded.append(filename)
@@ -254,6 +268,9 @@ def _apply_merge(db: Session, parsed, owner_id: str) -> dict[str, Any]:
                 row = dict(raw_data)
                 old_id = row.pop("id", None)
                 row.pop("owner_id", None)
+                if spec.name == "app_settings" and row.get("key") in PRIVATE_CLOUD_SETTING_KEYS:
+                    bump(skipped, spec.name)
+                    continue
 
                 if spec.name == "profile":
                     existing = db.scalar(select(model).where(model.owner_id == owner_id))
