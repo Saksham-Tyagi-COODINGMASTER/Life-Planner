@@ -232,6 +232,36 @@ def _m007_owner_scoped_uniqueness(target: Engine) -> None:
 
 
 
+def _m009_exercise_owner_uniqueness(target: Engine) -> None:
+    """Allow duplicate custom exercise names across accounts; preserve local global uniqueness."""
+    inspector = inspect(target)
+    if not inspector.has_table("exercises"):
+        return
+    table = Base.metadata.tables["exercises"]
+    if target.dialect.name == "sqlite":
+        backup_name = "exercises_m009_backup"
+        columns = ", ".join(column.name for column in table.columns)
+        with target.begin() as conn:
+            conn.execute(text(f"DROP TABLE IF EXISTS {backup_name}"))
+            conn.execute(text(f"CREATE TABLE {backup_name} AS SELECT * FROM exercises"))
+            conn.execute(text("DROP TABLE exercises"))
+            table.create(bind=conn, checkfirst=False)
+            conn.execute(text(f"INSERT INTO exercises ({columns}) SELECT {columns} FROM {backup_name}"))
+            conn.execute(text(f"DROP TABLE {backup_name}"))
+    elif target.dialect.name == "postgresql":
+        existing = {item.get("name") for item in inspector.get_unique_constraints("exercises")}
+        with target.begin() as conn:
+            conn.execute(text("ALTER TABLE exercises DROP CONSTRAINT IF EXISTS exercises_name_key"))
+            if "uq_exercise_owner_name" not in existing:
+                conn.execute(text(
+                    "ALTER TABLE exercises ADD CONSTRAINT uq_exercise_owner_name UNIQUE (owner_id, name)"
+                ))
+        for index in table.indexes:
+            index.create(bind=target, checkfirst=True)
+    else:
+        raise RuntimeError("Exercise ownership migration supports SQLite and PostgreSQL only.")
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (1, "initial_schema", _m001_initial_schema),
     (2, "seed_exercise_library", _m002_seed_exercises),
@@ -241,6 +271,7 @@ MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (6, "cloud_safety_backups", _m006_cloud_safety_backups),
     (7, "owner_scoped_uniqueness", _m007_owner_scoped_uniqueness),
     (8, "exercise_tenant_owner", _m008_exercise_tenant_owner),
+    (9, "exercise_owner_uniqueness", _m009_exercise_owner_uniqueness),
 ]
 
 
