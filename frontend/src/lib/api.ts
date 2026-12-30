@@ -31,7 +31,7 @@ let detection: Promise<boolean> | null = null;
 let useServer = false;
 
 /** True once the FastAPI server has answered or cloud API mode is configured. */
-export const serverMode = () => useServer;
+export const serverMode = () => Boolean(API_BASE_URL) || useServer;
 
 function detectServer(): Promise<boolean> {
   detection ??= (async () => {
