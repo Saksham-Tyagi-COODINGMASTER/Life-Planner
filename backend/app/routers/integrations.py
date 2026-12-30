@@ -87,15 +87,15 @@ def sync_leetcode(
 # Google Calendar
 # ---------------------------------------------------------
 
-@router.get("/integrations/google/status", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
-def google_status(db: Session = Depends(get_db)):
-    return google_calendar.status(db)
+@router.get("/integrations/google/status", tags=["Integrations"])
+def google_status(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+    return google_calendar.status(db, owner.id if owner else None)
 
 
-@router.get("/integrations/google/authorize", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
-def google_authorize(db: Session = Depends(get_db)):
+@router.get("/integrations/google/authorize", tags=["Integrations"])
+def google_authorize(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     try:
-        url = google_calendar.authorize_url(db)
+        url = google_calendar.authorize_url(db, owner.id if owner else None)
     except google_calendar.GoogleError as exc:
         raise HTTPException(
             status_code=exc.status_code,
@@ -105,7 +105,7 @@ def google_authorize(db: Session = Depends(get_db)):
     return {"authorize_url": url}
 
 
-@router.get("/integrations/google/callback", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
+@router.get("/integrations/google/callback", tags=["Integrations"])
 def google_callback(
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
@@ -125,7 +125,10 @@ def google_callback(
                 "Google did not return an authorisation code."
             )
 
-        google_calendar.exchange_code(db, code, state)
+        owner_id = google_calendar.owner_for_state(db, state)
+        if settings.cloud_auth_enabled and owner_id is None:
+            raise google_calendar.GoogleError("Google authorisation state expired or was not found. Start again.")
+        google_calendar.exchange_code(db, code, state, owner_id)
 
     except google_calendar.GoogleError:
         return RedirectResponse(
@@ -137,10 +140,10 @@ def google_callback(
     )
 
 
-@router.post("/integrations/google/sync", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
-def google_sync(db: Session = Depends(get_db)):
+@router.post("/integrations/google/sync", tags=["Integrations"])
+def google_sync(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     try:
-        return google_calendar.sync_events(db)
+        return google_calendar.sync_events(db, owner.id if owner else None)
     except google_calendar.GoogleError as exc:
         raise HTTPException(
             status_code=exc.status_code,
@@ -148,9 +151,9 @@ def google_sync(db: Session = Depends(get_db)):
         ) from exc
 
 
-@router.post("/integrations/google/disconnect", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
-def google_disconnect(db: Session = Depends(get_db)):
-    google_calendar.disconnect(db)
+@router.post("/integrations/google/disconnect", tags=["Integrations"])
+def google_disconnect(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
+    google_calendar.disconnect(db, owner.id if owner else None)
 
     return {
         "message": (
