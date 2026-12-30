@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import logging
 import re
 import uuid
 import zipfile
@@ -24,8 +23,6 @@ from ..config import settings
 SAFE_MEDIA_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 MAX_MANIFEST_BYTES = 5 * 1024 * 1024
 MAX_DATA_BYTES = 512 * 1024 * 1024
-logger = logging.getLogger(__name__)
-
 
 class BackupError(Exception):
     def __init__(self, detail: str, status_code: int = 400) -> None:
@@ -449,7 +446,6 @@ def _apply_replace(db: Session, parsed: ParsedBackup) -> dict[str, Any]:
         _remove_files(written)
         raise
     except IntegrityError as exc:
-        logger.exception("Backup replace failed due to a database integrity constraint")
         db.rollback()
         _remove_files(written)
         raise BackupError(f"The backup contains references to records that do not exist, so it was not imported: {exc}") from exc
