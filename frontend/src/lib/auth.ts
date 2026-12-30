@@ -132,6 +132,7 @@ export async function getAccessToken(): Promise<string | null> {
       return refreshed;
     } catch {
       writeSession(null);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("lp-auth-expired"));
       return null;
     } finally {
       refreshInFlight = null;
