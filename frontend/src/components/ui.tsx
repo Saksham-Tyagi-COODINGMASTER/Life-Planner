@@ -102,7 +102,7 @@ export function useToast(): ToastContextValue {
 
 /* ------------------------------------------------------------------ primitives */
 export function Spinner({ size = 18, className }: { size?: number; className?: string }) {
-  return <Orb state="working" size={size} speed={1.15} label="Loading" className={cn("text-accent", className)} />;
+  return <Orb state="working" size={Math.round(size * 1.6)} speed={1.15} className={cn("text-accent", className)} />;
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -248,11 +248,10 @@ export function EmptyState({
   );
 }
 
-export function PageLoader({ label = "Loading your workspace…" }: { label?: string }) {
+export function PageLoader(_props: { label?: string } = {}) {
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-ink-400">
-      <Spinner size={26} className="text-accent" />
-      <p className="text-sm">{label}</p>
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <Spinner size={30} className="text-accent" />
     </div>
   );
 }
