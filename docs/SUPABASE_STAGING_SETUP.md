@@ -72,3 +72,6 @@ Before setting `LP_CLOUD_AUTH_ENABLED=true` and `LP_CLOUD_RELEASE_APPROVED=true`
 - PostgreSQL migrations and all tenant-scoped CRUD, uniqueness and foreign-key behavior pass against the managed database.
 
 Until these checks and the remaining integration/route audits pass, keep cloud authentication disabled and do not deploy this branch as a public multi-user planner.
+
+
+The API also enforces a separate release approval gate. Setting `LP_CLOUD_AUTH_ENABLED=true` alone is not enough: the service refuses to start unless `LP_CLOUD_RELEASE_APPROVED=true` is explicitly set. Keep both false until all staging checks have passed.
