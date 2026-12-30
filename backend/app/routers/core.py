@@ -24,7 +24,7 @@ def _owned_media(db: Session, media_id: int, owner: CloudUser | None):
     return db.scalar(q.where(models.Media.owner_id == owner.id) if owner else q.where(models.Media.owner_id.is_(None)))
 
 def _serialize_media(media: models.Media) -> dict[str, Any]:
-    return {"id": media.id, "filename": media.filename, "original_name": media.original_name, "mime": media.mime, "size": media.size, "sha256": media.sha256, "created_at": media.created_at, "url": f"/api/media/{media.id}/file"}
+    return {"id": media.id, "filename": media.filename, "original_name": media.original_name, "mime": media.mime, "size": media.size, "sha256": media.sha256, "created_at": media.created_at, "url": (f"{settings.public_url}/api/media/{media.id}/file" if media.owner_id else f"/api/media/{media.id}/file")}
 
 @router.get("/profile", response_model=ProfileRead)
 def get_profile(db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
@@ -92,7 +92,7 @@ async def upload_video(file: UploadFile = File(...), db: Session = Depends(get_d
 async def get_media_file(media_id: int, db: Session = Depends(get_db), owner: CloudUser | None = Depends(get_tenant_owner)):
     media = _owned_media(db, media_id, owner)
     if media is None: raise HTTPException(status_code=404, detail="Media not found.")
-    headers = {"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"}
+    headers = {"Cache-Control": "private, no-store" if owner else "private, max-age=86400", "X-Content-Type-Options": "nosniff"}
     if owner:
         # The database lookup is owner-scoped; also reject malformed object keys.
         if not media.filename.startswith(f"{owner.id}/"):
