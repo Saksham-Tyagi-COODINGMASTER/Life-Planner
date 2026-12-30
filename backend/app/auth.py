@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import PlainTextResponse
+from sqlalchemy.engine import make_url
 
 from .config import settings
 
@@ -44,8 +45,12 @@ def check_password_settings() -> None:
     if settings.cloud_auth_enabled:
         if not settings.is_postgres:
             raise RuntimeError("Cloud accounts require LP_DATABASE_URL to point to managed PostgreSQL.")
-        if not settings.supabase_url or not settings.supabase_jwt_issuer:
-            raise RuntimeError("Set SUPABASE_URL (and optionally SUPABASE_JWT_ISSUER) before enabling cloud accounts.")
+        if not settings.supabase_url.startswith("https://") or not settings.supabase_jwt_issuer.startswith("https://"):
+            raise RuntimeError("SUPABASE_URL and SUPABASE_JWT_ISSUER must use HTTPS before enabling cloud accounts.")
+        if not settings.public_url.startswith("https://"):
+            raise RuntimeError("Set LP_PUBLIC_URL to the HTTPS origin of the FastAPI service before enabling cloud accounts.")
+        if make_url(settings.database_url).query.get("sslmode") not in {"require", "verify-ca", "verify-full"}:
+            raise RuntimeError("Set PostgreSQL sslmode=require (or verify-ca / verify-full) in LP_DATABASE_URL for cloud accounts.")
         if not settings.supabase_service_role_key or not settings.supabase_storage_bucket:
             raise RuntimeError("Set the server-only Supabase Storage service-role key and private bucket before enabling cloud accounts.")
         if settings.password or settings.require_password:
