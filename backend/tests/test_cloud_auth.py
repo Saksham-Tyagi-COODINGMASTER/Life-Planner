@@ -25,3 +25,77 @@ def test_token_verification_requires_supabase_issuer(monkeypatch):
     monkeypatch.setattr(settings, "supabase_jwt_issuer", "")
     with pytest.raises(RuntimeError, match="SUPABASE_URL"):
         verify_access_token("not-a-token")
+
+
+def test_signed_supabase_access_token_is_verified_and_normalized(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from app import cloud_auth
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_key = private_key.public_key()
+    issuer = "https://project.example.supabase.co/auth/v1"
+    subject = "11111111-1111-4111-8111-111111111111"
+    now = datetime.now(timezone.utc)
+    token = jwt.encode(
+        {
+            "sub": subject,
+            "email": "planner@example.test",
+            "iss": issuer,
+            "aud": "authenticated",
+            "iat": now,
+            "exp": now + timedelta(minutes=10),
+        },
+        private_key,
+        algorithm="RS256",
+    )
+    monkeypatch.setattr(settings, "supabase_jwt_issuer", issuer)
+    monkeypatch.setattr(
+        cloud_auth,
+        "_jwks_client",
+        lambda: SimpleNamespace(get_signing_key_from_jwt=lambda _token: SimpleNamespace(key=public_key)),
+    )
+
+    user = verify_access_token(token)
+    assert user.id == subject
+    assert user.email == "planner@example.test"
+
+
+def test_signed_supabase_access_token_rejects_wrong_issuer_and_subject(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from app import cloud_auth
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    issuer = "https://project.example.supabase.co/auth/v1"
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(settings, "supabase_jwt_issuer", issuer)
+    monkeypatch.setattr(
+        cloud_auth,
+        "_jwks_client",
+        lambda: SimpleNamespace(get_signing_key_from_jwt=lambda _token: SimpleNamespace(key=private_key.public_key())),
+    )
+
+    wrong_issuer = jwt.encode(
+        {"sub": "11111111-1111-4111-8111-111111111111", "iss": "https://evil.example", "aud": "authenticated", "iat": now, "exp": now + timedelta(minutes=10)},
+        private_key, algorithm="RS256",
+    )
+    with pytest.raises(HTTPException) as error:
+        verify_access_token(wrong_issuer)
+    assert error.value.status_code == 401
+
+    invalid_subject = jwt.encode(
+        {"sub": "not-a-uuid", "iss": issuer, "aud": "authenticated", "iat": now, "exp": now + timedelta(minutes=10)},
+        private_key, algorithm="RS256",
+    )
+    with pytest.raises(HTTPException) as error:
+        verify_access_token(invalid_subject)
+    assert error.value.status_code == 401
