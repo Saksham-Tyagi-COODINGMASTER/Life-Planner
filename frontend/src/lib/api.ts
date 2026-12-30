@@ -104,6 +104,29 @@ function jsonOptions(method: string, body: unknown): RequestInit {
   };
 }
 
+
+async function downloadFile(path: string, fallbackName: string): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    const headers = new Headers();
+    const token = await getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    response = await fetch(apiUrl(path), { headers });
+  } catch {
+    throw new ApiError(0, UNREACHABLE);
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail = body?.detail;
+    throw new ApiError(response.status, typeof detail === "string" ? detail : `Download failed (${response.status}).`);
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get("content-disposition") || "";
+  const match = /filename="([^"]+)"/.exec(disposition);
+  const filename = response.headers.get("x-backup-filename") || match?.[1] || fallbackName;
+  return { blob, filename };
+}
+
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body: unknown = {}) => request<T>(path, jsonOptions("POST", body)),
@@ -147,5 +170,6 @@ export const api = {
   },
   importBrowserData: (data: BrowserData) => request<{ message: string }>("/backup/import-browser", jsonOptions("POST", data)),
   safetyBackups: () => request<SafetyBackup[]>("/backup/safety-backups"),
-  exportBackupUrl: apiUrl("/backup/export"),
+  downloadBackup: () => downloadFile("/backup/export", "lifetime-planner-backup.zip"),
+  downloadSafetyBackup: (name: string) => downloadFile(`/backup/safety-backups/${encodeURIComponent(name)}`, name),
 };
