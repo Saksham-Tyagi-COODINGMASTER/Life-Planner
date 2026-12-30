@@ -93,3 +93,20 @@ jobs:
         env:
           LP_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/lifetime_planner_test
         run: python -m pytest -q
+
+  deployment-config:
+    name: Deployment configuration and Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate Render blueprint YAML
+        run: |
+          python -m pip install pyyaml
+          python -c "import yaml; yaml.safe_load(open('render.yaml', encoding='utf-8'))"
+      - name: Build production Docker image
+        run: docker build --pull -t lifetime-planner:ci .
