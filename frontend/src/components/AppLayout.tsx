@@ -35,7 +35,7 @@ import type { Task } from "../lib/types";
 import { FocusAudioProvider } from "../state/FocusAudioContext";
 import { FocusTimerProvider } from "../state/FocusTimerContext";
 import { useSections } from "../lib/sections";
-import { CardTilt, DecodeText, ScribbleTransition, ThemeToggle } from "./effects";
+import { CardTilt, DecodeText, ThemeToggle } from "./effects";
 import MiniAudioPlayer from "./focus/MiniAudioPlayer";
 
 export interface NavItem {
@@ -373,7 +373,6 @@ export default function AppLayout() {
             </div>
           </nav>
 
-          <ScribbleTransition />
           <CardTilt />
           <ReminderWatcher />
           <MiniAudioPlayer />
