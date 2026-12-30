@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type * as T from "../lib/types";
 import { useCollection } from "../lib/hooks";
 import { formatMonth, monthKey, parseDate } from "../lib/format";
+import { AuthenticatedImage } from "./ui";
 
 const GAP = 10;
 const mod = (n: number, m: number) => ((n % m) + m) % m;
@@ -95,7 +96,7 @@ export function EndlessWall({ tiles, onPick }: { tiles: Tile[]; onPick: (month: 
               style={{ left, top, width: tileW, height: tileH, transform: `perspective(1400px) translateZ(${(nx * nx + ny * ny) * 70}px) rotateY(${-nx * 14}deg) rotateX(${ny * 14}deg)` }}
               onClick={(e) => { if (e.detail === 0 || drag.current.moved < 6) onPick(tile.month); }}
             >
-              {tile.src ? <img src={tile.src} alt="" draggable={false} /> : <span className="lp-wall-blank">{formatMonth(tile.month, { month: "short" })}</span>}
+              {tile.src ? <AuthenticatedImage src={tile.src} alt="" draggable={false} /> : <span className="lp-wall-blank">{formatMonth(tile.month, { month: "short" })}</span>}
               <span className="lp-wall-caption">
                 <span className="truncate text-xl font-semibold">{formatMonth(tile.month)}</span>
                 <span className="shrink-0 text-right text-[10px] uppercase leading-snug tracking-wider opacity-70">
