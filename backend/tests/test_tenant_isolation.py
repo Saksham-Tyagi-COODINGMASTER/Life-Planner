@@ -36,9 +36,25 @@ def test_generic_crud_isolates_accounts(client):
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
 
-def test_profile_settings_media_and_dashboard_are_account_scoped(client, png_bytes):
+def test_profile_settings_media_and_dashboard_are_account_scoped(client, png_bytes, monkeypatch):
     from app.cloud_auth import get_tenant_owner
     from app.main import app
+    from app import media_utils
+    from app.routers import core
+
+    async def fake_upload(path, data, mime):
+        return None
+
+    async def fake_download(path):
+        return png_bytes
+
+    async def fake_delete(path):
+        return None
+
+    monkeypatch.setattr(media_utils, "storage_ready", lambda: True)
+    monkeypatch.setattr(media_utils, "upload_private_object", fake_upload)
+    monkeypatch.setattr(core, "download_private_object", fake_download)
+    monkeypatch.setattr(core, "delete_private_object", fake_delete)
 
     user_one = CloudUser(id="11111111-1111-4111-8111-111111111111", email="one@example.test")
     user_two = CloudUser(id="22222222-2222-4222-8222-222222222222", email="two@example.test")
