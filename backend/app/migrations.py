@@ -106,10 +106,58 @@ def _m003_focus_studio_sessions(target: Engine) -> None:
         )
 
 
+def _m004_add_tenant_owner_columns(target: Engine) -> None:
+    """Add nullable account keys while preserving ownerless local records."""
+    tenant_tables = [
+        "media",
+        "tasks",
+        "daily_notes",
+        "goals",
+        "milestones",
+        "reflections",
+        "achievements",
+        "courses",
+        "assignments",
+        "attendance",
+        "study_sessions",
+        "coding_profiles",
+        "coding_problems",
+        "coding_contests",
+        "projects",
+        "project_milestones",
+        "competitions",
+        "transactions",
+        "budgets",
+        "savings_goals",
+        "workouts",
+        "workout_sets",
+        "body_metrics",
+        "fitness_goals",
+        "focus_sessions",
+        "memories",
+        "photos",
+        "calendar_events",
+        "youtube_channels",
+        "youtube_videos",
+    ]
+    inspector = inspect(target)
+    with target.begin() as conn:
+        for table in tenant_tables:
+            if not inspector.has_table(table):
+                continue
+            columns = {column["name"] for column in inspector.get_columns(table)}
+            if "owner_id" not in columns:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN owner_id VARCHAR(36)"))
+            conn.execute(text(
+                f"CREATE INDEX IF NOT EXISTS ix_{table}_owner_id ON {table} (owner_id)"
+            ))
+
+
 MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (1, "initial_schema", _m001_initial_schema),
     (2, "seed_exercise_library", _m002_seed_exercises),
     (3, "focus_studio_sessions", _m003_focus_studio_sessions),
+    (4, "tenant_owner_columns", _m004_add_tenant_owner_columns),
 ]
 
 
