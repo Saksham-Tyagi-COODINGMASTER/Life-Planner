@@ -90,7 +90,7 @@ def test_profile_settings_media_and_dashboard_are_account_scoped(client, png_byt
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
 
-def test_backup_requires_auth_and_integrations_fail_closed_in_cloud_mode(client, monkeypatch):
+def test_backup_and_integration_routes_require_account_auth_in_cloud_mode(client, monkeypatch):
     from app.config import settings
 
     monkeypatch.setattr(settings, "cloud_auth_enabled", True)
