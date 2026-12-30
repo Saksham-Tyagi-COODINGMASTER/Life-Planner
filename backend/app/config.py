@@ -80,6 +80,10 @@ class Settings:
             or (f"{self.supabase_url}/auth/v1" if self.supabase_url else "")
         )
         self.cloud_auth_enabled = _bool(os.environ.get("LP_CLOUD_AUTH_ENABLED"))
+        # Never expose the service-role key to the browser. The API uses it only
+        # after verifying the caller and checking the media row owner_id.
+        self.supabase_service_role_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        self.supabase_storage_bucket = os.environ.get("SUPABASE_STORAGE_BUCKET", "planner-media").strip()
 
         self.google_client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
         self.google_client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
