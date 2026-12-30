@@ -179,3 +179,45 @@ def test_tenants_can_reuse_daily_reflection_coding_and_budget_unique_values(clie
             assert response.status_code == 201, f"{path}: {response.text}"
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
+
+def test_codeforces_sync_is_scoped_to_each_cloud_account(client, monkeypatch):
+    from app.services import codeforces
+
+    user_one = CloudUser(id="11111111-1111-4111-8111-111111111111", email="one@example.test")
+    user_two = CloudUser(id="22222222-2222-4222-8222-222222222222", email="two@example.test")
+
+    def fake_cf_get(method, **params):
+        if method == "user.info":
+            return [{"handle": params["handles"], "rating": 1400, "maxRating": 1500}]
+        if method == "user.rating":
+            return [{
+                "contestId": 1234, "contestName": "Sample Round",
+                "ratingUpdateTimeSeconds": 1798588800, "rank": 50,
+                "oldRating": 1300, "newRating": 1400,
+            }]
+        if method == "user.status":
+            return [{
+                "verdict": "OK", "creationTimeSeconds": 1798588800,
+                "problem": {"contestId": 1234, "index": "A", "name": "Sample Problem", "rating": 800, "tags": ["implementation"]},
+            }]
+        raise AssertionError(method)
+
+    monkeypatch.setattr(codeforces, "_cf_get", fake_cf_get)
+    app.dependency_overrides[get_tenant_owner] = lambda: user_one
+    try:
+        first = client.post("/api/coding/sync/codeforces", json={"handle": "same-handle"})
+        assert first.status_code == 200, first.text
+        app.dependency_overrides[get_tenant_owner] = lambda: user_two
+        second = client.post("/api/coding/sync/codeforces", json={"handle": "same-handle"})
+        assert second.status_code == 200, second.text
+
+        first_profile = client.get("/api/coding-profiles").json()
+        first_problems = client.get("/api/coding-problems").json()
+        assert len(first_profile) == 1
+        assert len(first_problems) == 1
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_one
+        assert len(client.get("/api/coding-profiles").json()) == 1
+        assert len(client.get("/api/coding-problems").json()) == 1
+    finally:
+        app.dependency_overrides.pop(get_tenant_owner, None)
