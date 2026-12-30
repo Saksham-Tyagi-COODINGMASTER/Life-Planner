@@ -133,6 +133,8 @@ def test_cloud_media_uses_private_storage_and_enforces_owner(client, png_bytes, 
         uploaded = client.post("/api/media", files={"file": ("private.png", png_bytes, "image/png")})
         assert uploaded.status_code == 201, uploaded.text
         media_id = uploaded.json()["id"]
+        from app.config import settings
+        assert uploaded.json()["url"] == f"{settings.public_url}/api/media/{media_id}/file"
 
         db = __import__("app.database", fromlist=["SessionLocal"]).SessionLocal()
         try:
@@ -151,7 +153,7 @@ def test_cloud_media_uses_private_storage_and_enforces_owner(client, png_bytes, 
         downloaded = client.get(f"/api/media/{media_id}/file")
         assert downloaded.status_code == 200
         assert downloaded.content == png_bytes
-        assert downloaded.headers["cache-control"].startswith("private")
+        assert downloaded.headers["cache-control"] == "private, no-store"
         assert client.delete(f"/api/media/{media_id}").status_code == 200
         assert not stored
     finally:
