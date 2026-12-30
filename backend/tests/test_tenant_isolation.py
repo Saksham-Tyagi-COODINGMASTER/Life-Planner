@@ -73,3 +73,15 @@ def test_profile_settings_media_and_dashboard_are_account_scoped(client, png_byt
         assert client.get("/api/dashboard").json()["tasks"]["open"] == 1
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
+
+def test_legacy_global_backup_and_integrations_fail_closed_in_cloud_mode(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "cloud_auth_enabled", True)
+    backup = client.get("/api/backup/export")
+    calendar = client.get("/api/integrations/google/status")
+    youtube = client.get("/api/integrations/youtube/status")
+    assert backup.status_code == 503
+    assert calendar.status_code == 503
+    assert youtube.status_code == 503
+    assert "account isolation" in backup.json()["detail"]
