@@ -2,7 +2,7 @@ services:
   - type: web
     name: lifetime-planner
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       # Safe default: the existing single-workspace deployment remains password protected.
@@ -17,7 +17,3 @@ services:
         value: "false"
       - key: LP_CLOUD_RELEASE_APPROVED
         value: "false"
-    disk:
-      name: planner-data
-      mountPath: /data
-      sizeGB: 1
