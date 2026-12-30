@@ -412,7 +412,7 @@ export interface DashboardData {
     done_today: number;
     overdue: number;
     open: number;
-    today_list: Array<{ id: number; title: string; priority: string; category: string; due_date: string | null; completed: boolean }>;
+    today_list: Array<{ id: number; title: string; priority: string; category: string; due_date: string | null; completed: boolean; recurrence: Task["recurrence"] }>;
     productivity: Array<{ date: string; label: string; completed: number }>;
   };
   upcoming_deadlines: Array<{ type: string; id: number; title: string; date: string; meta: string; link: string }>;
