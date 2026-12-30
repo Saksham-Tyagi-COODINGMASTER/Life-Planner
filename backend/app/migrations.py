@@ -198,12 +198,17 @@ def _m007_owner_scoped_uniqueness(target: Engine) -> None:
             for table_name, (old_constraint, new_constraint, columns) in definitions.items():
                 if not inspector.has_table(table_name):
                     continue
+                existing = {
+                    item.get("name")
+                    for item in inspector.get_unique_constraints(table_name)
+                }
                 conn.execute(text(
                     f"ALTER TABLE {table_name} DROP CONSTRAINT IF EXISTS {old_constraint}"
                 ))
-                conn.execute(text(
-                    f"ALTER TABLE {table_name} ADD CONSTRAINT {new_constraint} UNIQUE ({columns})"
-                ))
+                if new_constraint not in existing:
+                    conn.execute(text(
+                        f"ALTER TABLE {table_name} ADD CONSTRAINT {new_constraint} UNIQUE ({columns})"
+                    ))
         for table_name in definitions:
             if inspector.has_table(table_name):
                 for index in Base.metadata.tables[table_name].indexes:
