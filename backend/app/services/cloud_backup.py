@@ -326,9 +326,15 @@ def _apply_merge(db: Session, parsed, owner_id: str) -> dict[str, Any]:
 
 
 def _create_safety_backup(db: Session, owner_id: str) -> str | None:
-    profile = db.scalar(select(models.CloudProfile).where(models.CloudProfile.owner_id == owner_id))
-    task = db.scalar(select(models.Task.id).where(models.Task.owner_id == owner_id).limit(1))
-    if profile is None and task is None:
+    has_data = False
+    for spec in TABLE_SPECS:
+        if spec.name == "exercises":
+            continue
+        model = _model(spec, owner_id)
+        if db.scalar(_owned_query(model, owner_id).limit(1)) is not None:
+            has_data = True
+            break
+    if not has_data:
         return None
     blob = export_cloud_backup(db, owner_id)
     stamp = datetime.utcnow().strftime("%Y%m%d-%H%M%S")
