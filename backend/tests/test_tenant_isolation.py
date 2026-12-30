@@ -97,10 +97,10 @@ def test_legacy_global_backup_and_integrations_fail_closed_in_cloud_mode(client,
     backup = client.get("/api/backup/export")
     calendar = client.get("/api/integrations/google/status")
     youtube = client.get("/api/integrations/youtube/status")
-    assert backup.status_code == 503
+    assert backup.status_code == 401
     assert calendar.status_code == 503
     assert youtube.status_code == 503
-    assert "account isolation" in backup.json()["detail"]
+    assert "Sign in is required" in backup.json()["detail"]
 
 def test_cloud_media_uses_private_storage_and_enforces_owner(client, png_bytes, monkeypatch):
     import asyncio
