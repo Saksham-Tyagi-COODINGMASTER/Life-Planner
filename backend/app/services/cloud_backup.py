@@ -20,7 +20,6 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..config import settings
-from ..services import backup as local_backup
 from ..services.backup import BackupError, TABLE_SPECS, SPEC_BY_NAME, _iso, _row_to_dict, _sha256
 from ..storage import (
     delete_private_object_sync,
@@ -168,6 +167,7 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
             if spec.name == "exercises":
                 continue  # Shared catalogue is never changed by an account import.
             model = _model(spec, owner_id)
+            deferred_tasks: list[tuple[Any, int]] = []
             for raw_data in parsed.data[spec.name]:
                 row = dict(raw_data)
                 old_id = row.pop("id", None)
@@ -201,8 +201,11 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
                 if old_id is not None:
                     id_map[spec.name][old_id] = obj.id
                 if deferred_parent is not None:
-                    obj.parent_id = _resolve_reference(db, owner_id, "tasks", deferred_parent, id_map)
-                    db.flush()
+                    deferred_tasks.append((obj, deferred_parent))
+            if spec.name == "tasks":
+                for obj, parent_id in deferred_tasks:
+                    obj.parent_id = _resolve_reference(db, owner_id, "tasks", parent_id, id_map)
+                db.flush()
         db.commit()
     except BackupError:
         db.rollback()
@@ -239,6 +242,7 @@ def _apply_merge(db: Session, parsed, owner_id: str) -> dict[str, Any]:
             rows = parsed.data[spec.name]
             if not rows:
                 continue
+            deferred_tasks: list[tuple[Any, int]] = []
             for raw_data in rows:
                 row = dict(raw_data)
                 old_id = row.pop("id", None)
@@ -303,9 +307,12 @@ def _apply_merge(db: Session, parsed, owner_id: str) -> dict[str, Any]:
                 if old_id is not None:
                     id_map[spec.name][old_id] = obj.id
                 if deferred_parent is not None:
-                    obj.parent_id = _resolve_reference(db, owner_id, "tasks", deferred_parent, id_map)
-                    db.flush()
+                    deferred_tasks.append((obj, deferred_parent))
                 bump(added, spec.name)
+            if spec.name == "tasks":
+                for obj, parent_id in deferred_tasks:
+                    obj.parent_id = _resolve_reference(db, owner_id, "tasks", parent_id, id_map)
+                db.flush()
         db.commit()
     except BackupError:
         db.rollback()
