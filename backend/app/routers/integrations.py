@@ -162,7 +162,7 @@ def google_disconnect(db: Session = Depends(get_db)):
 # YouTube public API and OAuth
 # ---------------------------------------------------------
 
-@router.get("/integrations/youtube/status", tags=["Integrations"])
+@router.get("/integrations/youtube/status", tags=["Integrations"], dependencies=[Depends(require_local_workspace)])
 def youtube_status(db: Session = Depends(get_db)):
     return {
         "configured": youtube_api.is_configured(),
