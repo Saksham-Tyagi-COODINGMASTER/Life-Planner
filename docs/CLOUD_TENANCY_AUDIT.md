@@ -1,6 +1,6 @@
 # Cloud tenancy audit
 
-Status: tenant ownership is implemented across generic CRUD, core/media, dashboard, backup and integration routes. Migrations 7–9 provide owner-scoped uniqueness and private custom exercises while preserving the shared catalogue and local-mode uniqueness. The full backend suite now passes against SQLite and PostgreSQL 16 in CI. Cloud mode is gated by strict startup configuration validation; live Supabase Auth/Storage, managed PostgreSQL and provider OAuth staging verification remain outstanding.
+Status: tenant ownership is implemented across generic CRUD, core/media, dashboard, backup and integration routes. Migrations 7–9 provide owner-scoped uniqueness and private custom exercises while preserving the shared catalogue and local-mode uniqueness. The full backend suite now passes against SQLite and PostgreSQL 16 in CI. Cloud mode is gated by strict startup configuration validation plus explicit `LP_CLOUD_RELEASE_APPROVED=true` sign-off; live Supabase Auth/Storage, managed PostgreSQL and provider OAuth staging verification remain outstanding.
 
 ## Non-negotiable isolation rule
 
