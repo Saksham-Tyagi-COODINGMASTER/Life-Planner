@@ -26,6 +26,7 @@ def utcnow() -> datetime:
 
 class Media(Base):
     __tablename__ = "media"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     filename: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -59,6 +60,7 @@ class AppSetting(Base):
 
 class Task(Base):
     __tablename__ = "tasks"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -81,6 +83,7 @@ class Task(Base):
 
 class DailyNote(Base):
     __tablename__ = "daily_notes"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     date: Mapped[date] = mapped_column(Date, unique=True, nullable=False)
     content: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -89,6 +92,7 @@ class DailyNote(Base):
 
 class Goal(Base):
     __tablename__ = "goals"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)  # monthly | yearly
     period: Mapped[str] = mapped_column(String(20), nullable=False)  # YYYY-MM | YYYY
@@ -102,6 +106,7 @@ class Goal(Base):
 
 class Milestone(Base):
     __tablename__ = "milestones"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     goal_id: Mapped[int] = mapped_column(Integer, ForeignKey("goals.id", ondelete="CASCADE"), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -113,6 +118,7 @@ class Milestone(Base):
 
 class Reflection(Base):
     __tablename__ = "reflections"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     __table_args__ = (UniqueConstraint("kind", "period", name="uq_reflection_period"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -126,6 +132,7 @@ class Reflection(Base):
 
 class Achievement(Base):
     __tablename__ = "achievements"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -136,6 +143,7 @@ class Achievement(Base):
 
 class Course(Base):
     __tablename__ = "courses"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     code: Mapped[str] = mapped_column(String(40), default="", nullable=False)
@@ -148,6 +156,7 @@ class Course(Base):
 
 class Assignment(Base):
     __tablename__ = "assignments"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -163,6 +172,7 @@ class Assignment(Base):
 
 class AttendanceRecord(Base):
     __tablename__ = "attendance"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
     date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -172,6 +182,7 @@ class AttendanceRecord(Base):
 
 class StudySession(Base):
     __tablename__ = "study_sessions"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("courses.id", ondelete="SET NULL"), nullable=True
@@ -184,6 +195,7 @@ class StudySession(Base):
 
 class CodingProfile(Base):
     __tablename__ = "coding_profiles"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     platform: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
     handle: Mapped[str] = mapped_column(String(100), default="", nullable=False)
@@ -195,6 +207,7 @@ class CodingProfile(Base):
 
 class CodingProblem(Base):
     __tablename__ = "coding_problems"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     platform: Mapped[str] = mapped_column(String(30), default="LeetCode", nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -210,6 +223,7 @@ class CodingProblem(Base):
 
 class CodingContest(Base):
     __tablename__ = "coding_contests"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     platform: Mapped[str] = mapped_column(String(30), default="Codeforces", nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -225,6 +239,7 @@ class CodingContest(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -242,6 +257,7 @@ class Project(Base):
 
 class ProjectMilestone(Base):
     __tablename__ = "project_milestones"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -254,6 +270,7 @@ class ProjectMilestone(Base):
 
 class Competition(Base):
     __tablename__ = "competitions"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     kind: Mapped[str] = mapped_column(String(60), default="Hackathon", nullable=False)
@@ -274,6 +291,7 @@ class Competition(Base):
 
 class Transaction(Base):
     __tablename__ = "transactions"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)  # income | expense
     amount: Mapped[float] = mapped_column(Float, nullable=False)
@@ -286,6 +304,7 @@ class Transaction(Base):
 
 class Budget(Base):
     __tablename__ = "budgets"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     __table_args__ = (UniqueConstraint("category", "month", name="uq_budget_category_month"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     category: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -296,6 +315,7 @@ class Budget(Base):
 
 class SavingsGoal(Base):
     __tablename__ = "savings_goals"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     target_amount: Mapped[float] = mapped_column(Float, nullable=False)
@@ -318,6 +338,7 @@ class Exercise(Base):
 
 class Workout(Base):
     __tablename__ = "workouts"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     date: Mapped[date] = mapped_column(Date, nullable=False)
     name: Mapped[str] = mapped_column(String(160), default="Workout", nullable=False)
@@ -330,6 +351,7 @@ class Workout(Base):
 
 class WorkoutSet(Base):
     __tablename__ = "workout_sets"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     workout_id: Mapped[int] = mapped_column(Integer, ForeignKey("workouts.id", ondelete="CASCADE"), nullable=False)
     exercise_name: Mapped[str] = mapped_column(String(160), nullable=False)
@@ -343,6 +365,7 @@ class WorkoutSet(Base):
 
 class BodyMetric(Base):
     __tablename__ = "body_metrics"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     date: Mapped[date] = mapped_column(Date, nullable=False)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -354,6 +377,7 @@ class BodyMetric(Base):
 
 class FitnessGoal(Base):
     __tablename__ = "fitness_goals"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     metric: Mapped[str] = mapped_column(String(60), default="workouts", nullable=False)
@@ -367,6 +391,7 @@ class FitnessGoal(Base):
 
 class FocusSession(Base):
     __tablename__ = "focus_sessions"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     mode: Mapped[str] = mapped_column(String(30), default="pomodoro", nullable=False)
     session_type: Mapped[str] = mapped_column(String(20), default="focus", server_default="focus", nullable=False)
@@ -389,6 +414,7 @@ class FocusSession(Base):
 
 class Memory(Base):
     __tablename__ = "memories"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -403,6 +429,7 @@ class Memory(Base):
 
 class Photo(Base):
     __tablename__ = "photos"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     caption: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -415,6 +442,7 @@ class Photo(Base):
 
 class CalendarEvent(Base):
     __tablename__ = "calendar_events"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -430,6 +458,7 @@ class CalendarEvent(Base):
 
 class YouTubeChannel(Base):
     __tablename__ = "youtube_channels"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     handle: Mapped[str] = mapped_column(String(120), default="", nullable=False)
@@ -444,6 +473,7 @@ class YouTubeChannel(Base):
 
 class YouTubeVideo(Base):
     __tablename__ = "youtube_videos"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     channel_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("youtube_channels.id", ondelete="CASCADE"), nullable=False
