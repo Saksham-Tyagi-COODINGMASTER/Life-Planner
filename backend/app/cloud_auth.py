@@ -72,12 +72,12 @@ def verify_access_token(token: str) -> CloudUser:
     return CloudUser(id=subject, email=email if isinstance(email, str) else None)
 
 
-def get_current_user(
+def get_tenant_owner(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> CloudUser:
-    """FastAPI dependency for account-scoped routes."""
+) -> CloudUser | None:
+    """Return verified cloud identity, or None for unchanged local mode."""
     if not settings.cloud_auth_enabled:
-        raise HTTPException(status_code=503, detail="Cloud accounts are not enabled on this deployment.")
+        return None
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -85,3 +85,12 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return verify_access_token(credentials.credentials)
+
+
+def get_current_user(
+    owner: Annotated[CloudUser | None, Depends(get_tenant_owner)],
+) -> CloudUser:
+    """Strict dependency for endpoints that require a cloud account."""
+    if owner is None:
+        raise HTTPException(status_code=503, detail="Cloud accounts are not enabled on this deployment.")
+    return owner
