@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -249,10 +250,35 @@ export function EmptyState({
 }
 
 export function PageLoader(_props: { label?: string } = {}) {
-  return (
-    <div className="flex min-h-[50vh] items-center justify-center">
-      <Spinner size={48} />
-    </div>
+  const overlayRef = useRef<HTMLDivElement>(null);
+
+  // Keep the screen covered for the entire loading period. When the loader
+  // unmounts, animate a detached copy upward so the newly-ready page is revealed.
+  useLayoutEffect(() => {
+    return () => {
+      const source = overlayRef.current;
+      if (!source || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const overlay = source.cloneNode(true) as HTMLDivElement;
+      overlay.removeAttribute("data-react-page-loader");
+      document.body.appendChild(overlay);
+      const columns = [...overlay.querySelectorAll<HTMLElement>(".lp-page-loader-column")];
+      columns.forEach((column, index) => {
+        column.animate(
+          [{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(0,-110%,0)" }],
+          { duration: 760, delay: index * 90, easing: "cubic-bezier(.76,0,.24,1)", fill: "forwards" },
+        );
+      });
+      window.setTimeout(() => overlay.remove(), 760 + Math.max(0, columns.length - 1) * 90 + 80);
+    };
+  }, []);
+
+  return createPortal(
+    <div ref={overlayRef} data-react-page-loader="true" className="lp-page-loader" aria-label="Loading Lifetime Planner" role="status">
+      {Array.from({ length: 5 }, (_, index) => (
+        <span key={index} className="lp-page-loader-column" style={{ "--column-index": index } as React.CSSProperties} />
+      ))}
+    </div>,
+    document.body,
   );
 }
 
