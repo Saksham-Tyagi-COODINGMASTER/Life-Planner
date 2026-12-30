@@ -54,7 +54,7 @@ def difficulty_bucket(rating: int | None) -> str:
     return "Hard"
 
 
-def sync_codeforces(db: Session, handle: str) -> dict[str, Any]:
+def sync_codeforces(db: Session, handle: str, owner_id: str | None = None) -> dict[str, Any]:
     handle = handle.strip()
     if not handle:
         raise IntegrationError("Enter a Codeforces handle first.", status_code=400)
@@ -67,21 +67,21 @@ def sync_codeforces(db: Session, handle: str) -> dict[str, Any]:
     rating_changes = _cf_get("user.rating", handle=handle) or []
     submissions = _cf_get("user.status", handle=handle, **{"from": 1, "count": 10000}) or []
 
-    profile = db.scalar(select(models.CodingProfile).where(models.CodingProfile.platform == "codeforces"))
+    profile = db.scalar(select(models.CodingProfile).where(models.CodingProfile.platform == "codeforces", models.CodingProfile.owner_id == owner_id if owner_id else models.CodingProfile.owner_id.is_(None)))
     if profile is None:
-        profile = models.CodingProfile(platform="codeforces", handle=handle)
+        profile = models.CodingProfile(platform="codeforces", handle=handle, owner_id=owner_id)
         db.add(profile)
 
     existing_problem_ids = {
         row
         for row in db.scalars(
-            select(models.CodingProblem.external_id).where(models.CodingProblem.external_id.is_not(None))
+            select(models.CodingProblem.external_id).where(models.CodingProblem.external_id.is_not(None), models.CodingProblem.owner_id == owner_id if owner_id else models.CodingProblem.owner_id.is_(None))
         ).all()
     }
     existing_contest_ids = {
         row
         for row in db.scalars(
-            select(models.CodingContest.external_id).where(models.CodingContest.external_id.is_not(None))
+            select(models.CodingContest.external_id).where(models.CodingContest.external_id.is_not(None), models.CodingContest.owner_id == owner_id if owner_id else models.CodingContest.owner_id.is_(None))
         ).all()
     }
 
