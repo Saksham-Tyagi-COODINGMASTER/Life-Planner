@@ -47,13 +47,7 @@ Every user-owned row must be scoped by the immutable Supabase Auth `sub` claim o
 ## API surface that must be migrated together
 
 ### Generic CRUD
-`backend/app/crud.py` builds list, get, create, patch and delete handlers for 29 resource models. It currently performs unscoped `db.query(model)` and `db.get(model, item_id)`, and accepts schema data directly into ORM objects. The tenancy-aware factory must:
-- inject the verified account ID server-side during create;
-- exclude owner fields from client-writable payloads;
-- add owner predicates to list/get/update/delete;
-- validate every foreign-key parent belongs to the same account;
-- scope conflict/uniqueness rules to the account;
-- handle the shared exercise catalogue as a deliberate exception, not a user-owned table.
+`backend/app/crud.py` builds list, get, create, patch and delete handlers for 29 resource models. It currently performs unscoped `db.query(model)` and `db.get(model, item_id)`, and accepts schema data directly into ORM objects. The tenancy-aware factory now injects the verified account ID server-side, filters list/get/update/delete by owner, and validates referenced tenant-owned parents before create/update. Owner IDs are not client-writable through the schemas. The shared exercise catalogue is read-only and filtered to non-custom entries in tenant mode. Remaining work: owner-scoped uniqueness constraints, comprehensive relationship tests, and special handling for custom exercises.
 
 ### Core routes
 `/profile`, `/settings`, `/media`, media file access/deletion, and `/workspace` currently use global profile/settings/media assumptions. These need owner-scoped queries and a per-account profile key. Media access must authorize the metadata row before reading the object.
@@ -80,7 +74,8 @@ Google Calendar and YouTube are optional product integrations, not account login
 
 - Migration 4 adds nullable `owner_id` columns and indexes to 30 user-owned tables; existing local rows remain `NULL` and local behavior is unchanged. The shared `exercises` catalogue is deliberately excluded.
 - `Profile` and `AppSetting` are not yet tenant-keyed because their singleton/key-only primary-key assumptions require a dedicated schema migration.
-- No request-level owner filtering or route guards have been activated.
+- Generic CRUD routes now use a verified tenant dependency when cloud auth is enabled; local mode continues to query ownerless (`NULL`) rows.
+- Cross-account list/read/update/delete coverage has been added for generic task CRUD. This does not cover direct core, dashboard, backup, or integration routes.
 - PostgreSQL compatibility has not been proven for all model types, migrations or queries.
 - No cloud object storage is configured.
 - No email/password UI or session refresh exists.
