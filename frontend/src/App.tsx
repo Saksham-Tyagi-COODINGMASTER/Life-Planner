@@ -32,6 +32,7 @@ import FocusAudioPage from "./pages/focus/Audio";
 import FocusPresets from "./pages/focus/Presets";
 import FocusHistory from "./pages/focus/History";
 import FocusSettings from "./pages/focus/FocusSettings";
+import Privacy from "./pages/Privacy";
 
 function CloudProtected({ children }: { children: ReactNode }) {
   const { ready, required, configured, session } = useAuth();
@@ -86,6 +87,7 @@ export default function App() {
             <Route path="/" element={<Gateway />} />
             <Route path="/welcome" element={<Landing />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="/onboarding" element={<CloudProtected><Onboarding /></CloudProtected>} />
             <Route path="/app" element={<CloudProtected><AppLayout /></CloudProtected>}>
               <Route index element={<Dashboard />} />
