@@ -103,7 +103,8 @@ export default function Landing() {
         <p className="text-[15px] font-bold tracking-tight text-ink-50">Lifetime Planner</p>
         <div className="flex items-center gap-3">
           <ThemeToggle />
-          {required && !session && <Link to="/login" className="text-xs font-semibold text-ink-400 hover:text-ink-50">Sign in</Link>}\n          <Link to={returning ? "/app" : startPath} className="btn-primary rounded-full">{returning ? "Open my planner" : required ? "Create account" : "Get started"}</Link>
+          {required && !session && <Link to="/login" className="text-xs font-semibold text-ink-400 hover:text-ink-50">Sign in</Link>}
+          <Link to={returning ? "/app" : startPath} className="btn-primary rounded-full">{returning ? "Open my planner" : required ? "Create account" : "Get started"}</Link>
         </div>
       </header>
 
