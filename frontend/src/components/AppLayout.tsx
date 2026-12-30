@@ -11,7 +11,7 @@ import {
   GraduationCap,
   Heart,
   Images,
-  LayoutDashboard,
+  LayoutDashboard,\n  LogOut,
   ListTodo,
   Rocket,
   Settings,
@@ -25,7 +25,7 @@ import {
   Youtube,
   type LucideIcon,
 } from "lucide-react";
-import { useWorkspace } from "../state/WorkspaceContext";
+import { useWorkspace } from "../state/WorkspaceContext";\nimport { useAuth } from "../state/AuthContext";
 import { useCollection } from "../lib/hooks";
 import { useToast, PageLoader } from "./ui";
 import { cn, errorMessage, initials, parseDate } from "../lib/format";
@@ -193,7 +193,7 @@ export function PageHeader({
 }
 
 export default function AppLayout() {
-  const { workspace, loading, error, profile } = useWorkspace();
+  const { workspace, loading, error, profile } = useWorkspace();\n  const { required: cloudRequired, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { isOn } = useSections();
@@ -331,7 +331,7 @@ export default function AppLayout() {
               </nav>
 
               <div className="flex shrink-0 items-center gap-2">
-                <ThemeToggle />
+                <ThemeToggle />\n                {cloudRequired && <button onClick={() => void signOut().then(() => navigate("/"))} className="lp-header-action" aria-label="Sign out" title="Sign out"><LogOut size={16} /></button>}
                 <button onClick={() => navigate("/app/backup")} className="lp-header-action hidden sm:inline-flex" aria-label="Backup and recovery" title="Backup and recovery">
                   <ShieldCheck size={17} />
                 </button>
