@@ -113,3 +113,14 @@ def test_cloud_mode_uses_bearer_auth_not_legacy_basic(client, monkeypatch):
     response = client.get("/api/workspace", auth=("admin", "correct-horse-battery"))
     assert response.status_code == 401
     assert response.json()["detail"] == "Sign in is required."
+
+
+def test_local_api_rejects_bearer_token_instead_of_silently_using_shared_workspace(monkeypatch):
+    from fastapi.security import HTTPAuthorizationCredentials
+
+    monkeypatch.setattr(settings, "cloud_auth_enabled", False)
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="supabase-session")
+    with pytest.raises(HTTPException) as error:
+        get_tenant_owner(credentials)
+    assert error.value.status_code == 503
+    assert "not enabled" in error.value.detail
