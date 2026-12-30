@@ -43,6 +43,10 @@ def _cross_site(request: Request) -> bool:
 
 def check_password_settings() -> None:
     if settings.cloud_auth_enabled:
+        if not settings.cloud_release_approved:
+            raise RuntimeError(
+                "Cloud account mode is release-gated. Set LP_CLOUD_RELEASE_APPROVED=true only after live staging verification."
+            )
         if not settings.is_postgres:
             raise RuntimeError("Cloud accounts require LP_DATABASE_URL to point to managed PostgreSQL.")
         if not settings.supabase_url.startswith("https://") or not settings.supabase_jwt_issuer.startswith("https://"):
