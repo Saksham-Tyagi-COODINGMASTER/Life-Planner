@@ -5,6 +5,8 @@ from urllib.parse import parse_qs, urlparse
 from app.config import settings
 from cryptography.fernet import Fernet
 from app.database import SessionLocal
+from sqlalchemy import select
+
 from app.services import youtube_analytics, youtube_oauth
 
 
@@ -28,6 +30,12 @@ def test_youtube_oauth_and_tracked_channels_are_account_scoped(monkeypatch):
 
         youtube_oauth._save_tokens(db, {"access_token": "one", "email": "one@gmail.test"}, user_one)
         youtube_oauth._save_tokens(db, {"access_token": "two", "email": "two@gmail.test"}, user_two)
+        stored_secret = db.scalar(select(models.CloudAppSetting).where(
+            models.CloudAppSetting.owner_id == user_one,
+            models.CloudAppSetting.key == "youtube_oauth_tokens",
+        ))
+        assert set(stored_secret.value) == {"_encrypted_tokens"}
+        assert "one" not in stored_secret.value["_encrypted_tokens"]
         db.commit()
         assert youtube_oauth.status(db, user_one)["email"] == "one@gmail.test"
         assert youtube_oauth.status(db, user_two)["email"] == "two@gmail.test"
