@@ -152,10 +152,10 @@ def _calendar_post_create(
     obj: models.CalendarEvent,
     _data: dict,
 ) -> None:
-    if not google_calendar.status(db)["connected"]:
+    if not google_calendar.status(db, obj.owner_id)["connected"]:
         return
 
-    obj.external_id = google_calendar.create_event(db, obj)
+    obj.external_id = google_calendar.create_event(db, obj, obj.owner_id)
 
 
 def _calendar_post_update(
@@ -165,7 +165,7 @@ def _calendar_post_update(
     _old: dict,
 ) -> None:
     if obj.external_id:
-        google_calendar.update_event(db, obj)
+        google_calendar.update_event(db, obj, obj.owner_id)
     elif google_calendar.status(db)["connected"]:
         obj.external_id = google_calendar.create_event(db, obj)
 
@@ -175,7 +175,7 @@ def _calendar_pre_delete(
     obj: models.CalendarEvent,
 ) -> None:
     if obj.external_id and google_calendar.status(db)["connected"]:
-        google_calendar.delete_event(db, obj)
+        google_calendar.delete_event(db, obj, obj.owner_id)
 
 
 routers = [
