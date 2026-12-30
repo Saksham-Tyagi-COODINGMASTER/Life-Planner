@@ -30,6 +30,20 @@
 - **Media:** Private Supabase Storage bucket; API issues authenticated access or short-lived signed URLs.
 - **Local mode:** Existing SQLite/browser-local fallback remains available for local usage and offline portability.
 
+## Current implementation status (2026-12-30)
+
+- [x] Dedicated `cloud-sync-foundation` branch created; `main` remains untouched.
+- [x] Added environment-driven PostgreSQL URL support while keeping SQLite as the default for local mode.
+- [x] Added the psycopg driver and server-side Supabase JWKS token-verification dependency.
+- [x] Made the existing Focus Studio schema migration dialect-aware.
+- [x] Added bearer-token CORS support and initial fail-closed cloud-auth tests.
+- [x] Added a startup guard: `LP_CLOUD_AUTH_ENABLED=true` currently stops startup because full tenant isolation is not implemented yet.
+- [ ] Full PostgreSQL compatibility audit and live PostgreSQL migration tests.
+- [ ] Add account ownership to every user-owned table and scope every API/data path.
+- [ ] Cloud media storage, account-aware backup/import, frontend authentication, Vercel deployment, and end-to-end tests.
+
+The code changes above are a foundation only. They have been committed to the migration branch but have **not** been run through the repository's test suite or against a live PostgreSQL/Supabase project in this environment. Do not deploy this branch as a multi-user service yet.
+
 ## Migration phases
 
 ### Phase 0 — Baseline and safety
