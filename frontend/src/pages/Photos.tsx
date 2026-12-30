@@ -4,6 +4,7 @@ import type { MediaItem, Photo } from "../lib/types";
 import { useCollection } from "../lib/hooks";
 import { cn, errorMessage, formatMonth, monthKey, todayISO } from "../lib/format";
 import {
+  AuthenticatedImage,
   Button,
   ConfirmDialog,
   ErrorState,
@@ -199,7 +200,7 @@ export default function Photos() {
           {photos.items.length === 0 && <p className="text-sm text-ink-400">No photos yet. Add one first.</p>}
           {photos.items.map((photo) => (
             <button key={photo.id} type="button" onClick={() => { setPicking(false); openEdit(photo); }} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] p-2 text-left hover:bg-white/[0.05]">
-              {mediaById.get(photo.media_id) && <img src={mediaById.get(photo.media_id)!.url} alt="" className="h-12 w-12 rounded-lg object-cover" />}
+              {mediaById.get(photo.media_id) && <AuthenticatedImage src={mediaById.get(photo.media_id)!.url} alt="" className="h-12 w-12 rounded-lg object-cover" />}
               <span className="min-w-0 flex-1 truncate text-sm text-ink-100">{photo.title}</span>
               <span className="text-xs text-ink-400">{formatMonth(photo.month)}</span>
             </button>
@@ -214,7 +215,7 @@ export default function Photos() {
               const media = mediaById.get(photo.media_id);
               return (
                 <div key={photo.id}>
-                  {media && <a href={media.url} target="_blank" rel="noreferrer"><img src={media.url} alt={photo.title} className="max-h-72 w-full rounded-xl object-contain" /></a>}
+                  {media && <AuthenticatedImage src={media.url} alt={photo.title} className="max-h-72 w-full rounded-xl object-contain" />}
                   <p className="mt-2 text-sm font-semibold text-ink-100">{photo.title}{photo.featured ? " (featured)" : ""}</p>
                   {photo.caption && <p className="whitespace-pre-wrap text-sm text-ink-300">{photo.caption}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
