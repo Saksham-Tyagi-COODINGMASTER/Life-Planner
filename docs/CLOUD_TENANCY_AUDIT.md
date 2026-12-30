@@ -1,6 +1,6 @@
 # Cloud tenancy audit
 
-Status: schema groundwork in progress. Nullable owner keys and indexes have been added to the 30 user-owned ORM models that can safely receive them. This is not route-level isolation; cloud account mode remains disabled.
+Status: account ownership is implemented across generic CRUD, core/media, dashboard and cloud backup routes. Migration 7 replaces the remaining global daily-note, reflection, coding-profile and budget uniqueness rules with owner-scoped constraints while preserving local-mode uniqueness through partial indexes. Cloud account mode remains disabled pending live provider/PostgreSQL verification and integration isolation.
 
 ## Non-negotiable isolation rule
 
@@ -14,23 +14,23 @@ Every user-owned row must be scoped by the immutable Supabase Auth `sub` claim o
 | profile / Profile | Per-account singleton | Current local code assumes id=1; replace with owner-keyed singleton |
 | app_settings / AppSetting | Per-account | Current key-only primary key must become (owner_id, key) |
 | tasks / Task | Per-account | Self-parent and optional project relationship |
-| daily_notes / DailyNote | Per-account | Current globally unique date must become (owner_id, date) |
+| daily_notes / DailyNote | Per-account | Migration 7: (owner_id, date) plus local-only unique date index |
 | goals / Goal | Per-account | Parent of milestones |
 | milestones / Milestone | Per-account | Must validate goal owner |
-| reflections / Reflection | Per-account | Current unique (kind, period) must include owner |
+| reflections / Reflection | Per-account | Migration 7: (owner_id, kind, period) plus local-only unique index |
 | achievements / Achievement | Per-account | — |
 | courses / Course | Per-account | Parent of assignments, attendance, study sessions |
 | assignments / Assignment | Per-account | Must validate course owner |
 | attendance / AttendanceRecord | Per-account | Must validate course owner |
 | study_sessions / StudySession | Per-account | Must validate optional course owner |
-| coding_profiles / CodingProfile | Per-account | Current globally unique platform must include owner |
+| coding_profiles / CodingProfile | Per-account | Migration 7: (owner_id, platform) plus local-only unique platform index |
 | coding_problems / CodingProblem | Per-account | External IDs are not globally unique across users |
 | coding_contests / CodingContest | Per-account | External IDs are not globally unique across users |
 | projects / Project | Per-account | Parent of project milestones and task links |
 | project_milestones / ProjectMilestone | Per-account | Must validate project owner |
 | competitions / Competition | Per-account | — |
 | transactions / Transaction | Per-account | — |
-| budgets / Budget | Per-account | Current unique (category, month) must include owner |
+| budgets / Budget | Per-account | Migration 7: (owner_id, category, month) plus local-only unique index |
 | savings_goals / SavingsGoal | Per-account | — |
 | exercises / Exercise | Shared catalogue + optional private custom rows | Current globally unique name; seed catalogue must not be copied per account |
 | workouts / Workout | Per-account | Parent of workout sets |
@@ -47,7 +47,7 @@ Every user-owned row must be scoped by the immutable Supabase Auth `sub` claim o
 ## API surface that must be migrated together
 
 ### Generic CRUD
-`backend/app/crud.py` builds list, get, create, patch and delete handlers for 29 resource models. It currently performs unscoped `db.query(model)` and `db.get(model, item_id)`, and accepts schema data directly into ORM objects. The tenancy-aware factory now injects the verified account ID server-side, filters list/get/update/delete by owner, and validates referenced tenant-owned parents before create/update. Owner IDs are not client-writable through the schemas. The shared exercise catalogue is read-only and filtered to non-custom entries in tenant mode. Remaining work: owner-scoped uniqueness constraints, comprehensive relationship tests, and special handling for custom exercises.
+`backend/app/crud.py` builds list, get, create, patch and delete handlers for 29 resource models. It currently performs unscoped `db.query(model)` and `db.get(model, item_id)`, and accepts schema data directly into ORM objects. The tenancy-aware factory now injects the verified account ID server-side, filters list/get/update/delete by owner, and validates referenced tenant-owned parents before create/update. Owner IDs are not client-writable through the schemas. The shared exercise catalogue is read-only and filtered to non-custom entries in tenant mode. Remaining work: comprehensive relationship tests and special handling for custom exercises.
 
 ### Core routes
 Cloud `/profile` and `/settings` now use separate owner-keyed tables (`cloud_profiles`, `cloud_app_settings`) so the local singleton profile and key-only settings table remain unchanged. Cloud media list/upload/file/delete and workspace counts are owner-scoped; uploads stamp the verified owner server-side. Cloud uploads now use private Supabase Storage objects under `<auth-user-uuid>/<random-filename>`; the API checks the owner-scoped metadata row before downloading or deleting an object. The service-role key is backend-only. Local-mode uploads continue to use the existing filesystem. A private `planner-media` bucket and server-side `SUPABASE_SERVICE_ROLE_KEY` must be provisioned before cloud media uploads can work.
@@ -63,9 +63,9 @@ Google Calendar and YouTube are optional product integrations, not account login
 
 ## Migration strategy
 
-1. Add nullable indexed owner keys in a backward-compatible migration; follow with a separate migration for profile/settings and tenant-aware uniqueness constraints. Do not retrofit non-null ownership into existing local SQLite databases without a tested data-preserving migration.
+1. Add nullable indexed owner keys in a backward-compatible migration; follow with separate profile/settings and owner-scoped uniqueness migrations. Migration 7 rebuilds the affected SQLite tables atomically and adds equivalent PostgreSQL constraints/indexes. Do not retrofit non-null ownership into existing local SQLite databases.
 2. Use the Supabase Auth UUID subject as the owner key (validated as UUID), indexed on all tenant tables. For local mode, preserve the existing ownerless SQLite schema/behavior through an explicit compatibility path or separate metadata strategy; do not silently mix cloud and local rows.
-3. Replace global unique constraints with owner-scoped composite constraints where appropriate.
+3. Replace global unique constraints with owner-scoped composite constraints and local-only partial unique indexes; this is implemented for daily notes, reflections, coding profiles and budgets.
 4. Apply authentication and owner scoping to every route in one coordinated release. Keep the startup guard closed until route coverage tests pass.
 5. Add two-account isolation tests for list, read-by-ID, update, delete, nested relationships, dashboard aggregates, media, integrations, export/import, and safety backups.
 6. Only after the above, provision private object storage and implement frontend email/password session handling with bearer-token refresh.
@@ -76,7 +76,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 - Legacy `Profile` and `AppSetting` remain local-only. Cloud accounts use new `CloudProfile` and `CloudAppSetting` tables created by migration 5; this avoids rewriting the local singleton/key-only tables.
 - Generic CRUD routes now use a verified tenant dependency when cloud auth is enabled; local mode continues to query ownerless (`NULL`) rows.
 - Cross-account tests now cover generic task CRUD, core profile/settings/media/dashboard/workspace, private media storage behavior, cloud backup export/replace and per-account safety snapshot access. Test teardown clears cloud profile/settings/safety metadata. Integration routes remain guarded until their credentials and callbacks are account-scoped.
-- PostgreSQL compatibility has not been proven for all model types, migrations or queries.
+- PostgreSQL compatibility has not been proven for all model types, migrations or queries; migration 7 has not yet been exercised against a live managed PostgreSQL instance.
 - Private Supabase Storage code is present but has not been verified against a provisioned live bucket.
 - Frontend email/password sign-in and refresh code is present but has not been verified against a live Supabase Auth project.
 - Do not set `LP_CLOUD_AUTH_ENABLED=true` or deploy this branch as a multi-user service yet.
