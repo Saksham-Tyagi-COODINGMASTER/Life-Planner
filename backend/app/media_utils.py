@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .models import Media
-from .storage import upload_private_object, storage_ready
+from .storage import upload_private_object, delete_private_object, storage_ready
 
 MAGIC: list[tuple[bytes, str, str]] = [
     (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
@@ -81,8 +81,24 @@ async def store_upload(db: Session, upload: UploadFile, kind: str = "image", own
         size=len(data),
         sha256=hashlib.sha256(data).hexdigest(),
     )
-    db.add(media)
-    db.commit()
+    try:
+        db.add(media)
+        db.commit()
+    except Exception:
+        db.rollback()
+        # If the metadata transaction fails, do not leave an uploaded object
+        # (or local file) behind without a corresponding Media row.
+        if owner_id:
+            try:
+                await delete_private_object(filename)
+            except Exception:
+                pass  # A private orphan is safer than masking the DB failure.
+        else:
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
     db.refresh(media)
     return media
 
