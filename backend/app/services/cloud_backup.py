@@ -176,6 +176,11 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
             if setting.key not in PRIVATE_CLOUD_SETTING_KEYS:
                 db.delete(setting)
         for spec in reversed(TABLE_SPECS):
+            # Account settings were already selectively cleared above. Keep
+            # encrypted provider credentials and in-flight OAuth state intact
+            # when replacing planner data from a portable ZIP backup.
+            if spec.name == "app_settings":
+                continue
             model = _model(spec, owner_id)
             if hasattr(model, "owner_id"):
                 db.execute(delete(model).where(model.owner_id == owner_id))
