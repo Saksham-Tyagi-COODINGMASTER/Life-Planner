@@ -221,3 +221,33 @@ def test_codeforces_sync_is_scoped_to_each_cloud_account(client, monkeypatch):
         assert len(client.get("/api/coding-problems").json()) == 1
     finally:
         app.dependency_overrides.pop(get_tenant_owner, None)
+
+def test_custom_exercises_are_private_and_shared_catalogue_is_read_only(client):
+    user_one = CloudUser(id="11111111-1111-4111-8111-111111111111", email="one@example.test")
+    user_two = CloudUser(id="22222222-2222-4222-8222-222222222222", email="two@example.test")
+    payload = {"name": "My Private Exercise", "muscle_group": "Legs", "equipment": "Bodyweight", "is_custom": False}
+
+    app.dependency_overrides[get_tenant_owner] = lambda: user_one
+    try:
+        first = client.post("/api/exercises", json=payload)
+        assert first.status_code == 201, first.text
+        first_id = first.json()["id"]
+        assert first.json()["is_custom"] is True
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_two
+        second = client.post("/api/exercises", json=payload)
+        assert second.status_code == 201, second.text
+        second_id = second.json()["id"]
+        assert second_id != first_id
+
+        one_exercises = client.get("/api/exercises").json()
+        assert any(item["id"] == second_id for item in one_exercises) is False
+        assert any(item["id"] == first_id for item in one_exercises) is True
+
+        app.dependency_overrides[get_tenant_owner] = lambda: user_one
+        assert client.patch(f"/api/exercises/{first_id}", json={"description": "Updated"}).status_code == 200
+        app.dependency_overrides[get_tenant_owner] = lambda: user_two
+        assert client.patch(f"/api/exercises/{first_id}", json={"description": "Intrusion"}).status_code == 404
+        assert client.delete(f"/api/exercises/{first_id}").status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_tenant_owner, None)
