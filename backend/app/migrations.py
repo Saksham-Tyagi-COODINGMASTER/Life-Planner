@@ -1,18 +1,18 @@
 """Ordered, versioned database migrations.
 
-Each migration runs once and is recorded in `schema_migrations`.
-Migration 1 creates the full initial schema from the SQLAlchemy models;
-later migrations alter or seed data in place.
+Each migration runs once and is recorded in schema_migrations. Migration 1
+creates the full initial schema from SQLAlchemy models; later migrations
+alter or seed data in place on both SQLite and PostgreSQL.
 """
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Callable
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
-from . import models  # noqa: F401  (registers all tables on Base.metadata)
+from . import models  # noqa: F401
 from .database import Base, engine
 
 EXERCISE_SEED: list[tuple[str, str, str, str]] = [
@@ -63,7 +63,7 @@ def _m002_seed_exercises(target: Engine) -> None:
         conn.execute(
             text(
                 "INSERT INTO exercises (name, muscle_group, equipment, description, is_custom, created_at) "
-                "VALUES (:name, :muscle_group, :equipment, :description, 0, :created_at)"
+                "VALUES (:name, :muscle_group, :equipment, :description, :is_custom, :created_at)"
             ),
             [
                 {
@@ -71,7 +71,8 @@ def _m002_seed_exercises(target: Engine) -> None:
                     "muscle_group": group,
                     "equipment": equipment,
                     "description": description,
-                    "created_at": datetime.utcnow().isoformat(sep=" "),
+                    "is_custom": False,
+                    "created_at": datetime.utcnow(),
                 }
                 for name, group, equipment, description in EXERCISE_SEED
             ],
@@ -79,23 +80,23 @@ def _m002_seed_exercises(target: Engine) -> None:
 
 
 def _m003_focus_studio_sessions(target: Engine) -> None:
-    """Extend focus_sessions for Focus Studio (types, status, task link, notes, tags)."""
+    """Extend focus_sessions using SQLAlchemy's dialect-independent inspector."""
+    inspector = inspect(target)
+    if not inspector.has_table("focus_sessions"):
+        return
+    existing = {column["name"] for column in inspector.get_columns("focus_sessions")}
+    additions = {
+        "session_type": "VARCHAR(20) NOT NULL DEFAULT 'focus'",
+        "status": "VARCHAR(20) NOT NULL DEFAULT 'completed'",
+        "task_id": "INTEGER REFERENCES tasks(id) ON DELETE SET NULL",
+        "subject": "VARCHAR(120) NOT NULL DEFAULT ''",
+        "notes": "TEXT NOT NULL DEFAULT ''",
+        "tags": "TEXT NOT NULL DEFAULT '[]'",
+    }
     with target.begin() as conn:
-        existing = {
-            row[1] for row in conn.execute(text("PRAGMA table_info(focus_sessions)")).fetchall()
-        }
-        additions = {
-            "session_type": "VARCHAR(20) NOT NULL DEFAULT 'focus'",
-            "status": "VARCHAR(20) NOT NULL DEFAULT 'completed'",
-            "task_id": "INTEGER REFERENCES tasks(id) ON DELETE SET NULL",
-            "subject": "VARCHAR(120) NOT NULL DEFAULT ''",
-            "notes": "TEXT NOT NULL DEFAULT ''",
-            "tags": "TEXT NOT NULL DEFAULT '[]'",
-        }
         for column, ddl in additions.items():
             if column not in existing:
                 conn.execute(text(f"ALTER TABLE focus_sessions ADD COLUMN {column} {ddl}"))
-        # Keep legacy rows accurate: breaks vs focus, and a three-state status.
         conn.execute(text("UPDATE focus_sessions SET session_type = 'break' WHERE mode = 'break'"))
         conn.execute(
             text(
@@ -113,7 +114,6 @@ MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
 
 
 def run_migrations(target: Engine | None = None) -> list[int]:
-    """Apply pending migrations and return the versions applied in this call."""
     target = target or engine
     with target.begin() as conn:
         conn.execute(
