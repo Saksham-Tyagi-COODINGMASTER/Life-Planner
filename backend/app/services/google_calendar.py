@@ -181,8 +181,8 @@ def exchange_code(db: Session, code: str, state: str, owner_id: str | None = Non
     db.commit()
 
 
-def _access_token(db: Session) -> str:
-    tokens = _tokens(db)
+def _access_token(db: Session, owner_id: str | None = None) -> str:
+    tokens = _tokens(db, owner_id)
 
     if not tokens:
         raise GoogleError("Google Calendar is not connected.")
@@ -233,7 +233,7 @@ def _access_token(db: Session) -> str:
             + timedelta(seconds=int(payload.get("expires_in", 3600)))
         ).isoformat()
 
-        _save_tokens(db, tokens)
+        _save_tokens(db, tokens, owner_id)
         db.commit()
 
     if not tokens.get("access_token"):
@@ -242,8 +242,11 @@ def _access_token(db: Session) -> str:
     return tokens["access_token"]
 
 
-def _local_tz(db: Session) -> ZoneInfo:
-    profile = db.get(models.Profile, 1)
+def _local_tz(db: Session, owner_id: str | None = None) -> ZoneInfo:
+    profile = (
+        db.scalar(select(models.CloudProfile).where(models.CloudProfile.owner_id == owner_id))
+        if owner_id else db.get(models.Profile, 1)
+    )
     name = profile.timezone if profile and profile.timezone else "UTC"
 
     try:
@@ -273,8 +276,9 @@ def _parse_event_dt(
 def _event_payload(
     db: Session,
     event: models.CalendarEvent,
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
-    tz = _local_tz(db)
+    tz = _local_tz(db, owner_id)
 
     if event.all_day:
         start_date = event.start_at.date()
@@ -324,8 +328,9 @@ def _google_request(
     *,
     json_body: dict[str, Any] | None = None,
     allow_missing: bool = False,
+    owner_id: str | None = None,
 ) -> httpx.Response | None:
-    token = _access_token(db)
+    token = _access_token(db, owner_id)
 
     try:
         response = httpx.request(
@@ -360,12 +365,13 @@ def _google_request(
 def create_event(
     db: Session,
     event: models.CalendarEvent,
+    owner_id: str | None = None,
 ) -> str:
     response = _google_request(
         db,
         "POST",
         EVENTS_URL,
-        json_body=_event_payload(db, event),
+        json_body=_event_payload(db, event, owner_id),
     )
 
     if response is None:
@@ -382,6 +388,7 @@ def create_event(
 def update_event(
     db: Session,
     event: models.CalendarEvent,
+    owner_id: str | None = None,
 ) -> None:
     if not event.external_id:
         raise GoogleError("This Planner event is not linked to Google.")
@@ -397,6 +404,7 @@ def update_event(
 def delete_event(
     db: Session,
     event: models.CalendarEvent,
+    owner_id: str | None = None,
 ) -> None:
     if not event.external_id:
         return
