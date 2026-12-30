@@ -252,8 +252,14 @@ export default function Photos() {
               <ImageUpload
                 currentUrl={form.media_id ? mediaById.get(form.media_id)?.url : null}
                 label="Upload photograph"
-                onUploaded={async (media) => {
-                  await mediaList.reload();
+                onUploaded={(media) => {
+                  // Keep the just-uploaded file in the local media index immediately.
+                  // The gallery resolves each photo's media_id through this collection;
+                  // waiting for a second GET can leave the preview/tile without a URL.
+                  mediaList.setItems((prev) => [
+                    media,
+                    ...prev.filter((item) => item.id !== media.id),
+                  ]);
                   setForm((prev) => ({ ...prev, media_id: media.id }));
                 }}
               />
