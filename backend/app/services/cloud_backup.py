@@ -110,7 +110,14 @@ def export_cloud_backup(db: Session, owner_id: str) -> bytes:
 
 
 def _upload_media(owner_id: str, raw: dict, blob: bytes) -> str:
-    ext = settings.allowed_image_types.get(raw["mime"]) or settings.allowed_video_types.get(raw["mime"]) or ".bin"
+    from ..media_utils import detect_image, detect_video
+
+    ext = settings.allowed_image_types.get(raw["mime"]) or settings.allowed_video_types.get(raw["mime"])
+    if ext is None:
+        raise BackupError("Backup contains a media type that is not allowed.")
+    detected = detect_video(blob) if raw["mime"].startswith("video/") else detect_image(blob)
+    if detected is None or detected[0] != raw["mime"]:
+        raise BackupError("Backup media content does not match its declared file type.")
     filename = f"{owner_id}/{uuid.uuid4().hex}{ext}"
     try:
         upload_private_object_sync(filename, blob, raw["mime"])
