@@ -11,7 +11,8 @@ COPY backend/requirements.txt backend/
 RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/app backend/app
 COPY --from=web /web/dist frontend/dist
-# Refuse to start online without a password. Data lives on the mounted disk.
-ENV LP_DATA_DIR=/data LP_REQUIRE_PASSWORD=1
+# Auth mode is configured by the host: LP_REQUIRE_PASSWORD for legacy single-user
+# deployments, or LP_CLOUD_AUTH_ENABLED + LP_CLOUD_RELEASE_APPROVED for cloud accounts.
+ENV LP_DATA_DIR=/data
 EXPOSE 8000
 CMD ["sh", "-c", "uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000}"]
