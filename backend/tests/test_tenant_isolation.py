@@ -98,7 +98,7 @@ def test_backup_requires_auth_and_integrations_fail_closed_in_cloud_mode(client,
     calendar = client.get("/api/integrations/google/status")
     youtube = client.get("/api/integrations/youtube/status")
     assert backup.status_code == 401
-    assert calendar.status_code == 503
+    assert calendar.status_code == 401
     assert youtube.status_code == 503
     assert "Sign in is required" in backup.json()["detail"]
 
