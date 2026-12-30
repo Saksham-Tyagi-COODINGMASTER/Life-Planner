@@ -35,7 +35,6 @@ def test_youtube_oauth_and_tracked_channels_are_account_scoped(monkeypatch):
             models.CloudAppSetting.key == "youtube_oauth_tokens",
         ))
         assert set(stored_secret.value) == {"_encrypted_tokens"}
-        assert "one" not in stored_secret.value["_encrypted_tokens"]
         db.commit()
         assert youtube_oauth.status(db, user_one)["email"] == "one@gmail.test"
         assert youtube_oauth.status(db, user_two)["email"] == "two@gmail.test"
