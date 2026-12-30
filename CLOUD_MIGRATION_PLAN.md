@@ -39,7 +39,7 @@
 - [x] Added bearer-token CORS support and initial fail-closed cloud-auth tests.
 - [x] Added Vercel SPA fallback and configurable external API origin; cloud API mode cannot silently fall back to browser-local storage.
 - [x] Added a startup guard: `LP_CLOUD_AUTH_ENABLED=true` currently stops startup because full tenant isolation is not implemented yet.
-- [ ] Full PostgreSQL compatibility audit and live PostgreSQL migration tests.
+- [x] Run the complete backend regression suite against PostgreSQL 16 in CI, in addition to SQLite; managed Supabase PostgreSQL staging verification remains pending.
 - [x] Completed a tenancy surface audit in `docs/CLOUD_TENANCY_AUDIT.md`: inventoried all 32 ORM models, generic CRUD, core/media, dashboard, backup and integration boundaries; documented tenant-aware constraints and the safe migration sequence.\n- [x] Add nullable, indexed `owner_id` columns to 30 user-owned ORM models via migration 4; preserve existing local rows as ownerless and keep the shared exercise catalogue global.
 - [x] Add separate owner-keyed cloud profile/settings tables via migration 5 while preserving the legacy local profile/settings schema.
 - [x] Replace global daily-note/reflection/coding-profile/budget uniqueness with owner-scoped composite constraints plus partial local-only unique indexes via migration 7; preserve existing local uniqueness.
@@ -53,9 +53,10 @@
 - [ ] Verify real Google/YouTube OAuth consent, callback, refresh and analytics flows in staging.
 - [x] Add private Supabase Storage upload/download/delete path for cloud media; preserve local filesystem mode. Live bucket provisioning and remote integration tests remain pending.
 - [x] Wire frontend email/password sign-up/sign-in, refresh, protected routes and bearer-token API calls; live Supabase auth testing remains pending.
-- [ ] Per-account integration credentials/callbacks, Vercel deployment and full end-to-end tests.
+- [x] Add strict cloud-mode startup validation for PostgreSQL, Supabase URL/JWT issuer, private Storage credentials, Fernet key, HTTPS frontend CORS origin and no legacy Basic auth.
+- [ ] Live Supabase Auth/Storage and Google/YouTube provider verification, Vercel deployment and full two-account end-to-end tests.
 
-The changes above are still a foundation, not a deployable multi-user release. Frontend email/password session wiring, private Supabase Storage access, account-scoped ZIP backup/import/export and owner-aware uniqueness migrations are implemented with local-mode compatibility preserved. CI has passed for the media and backup batches; the newest UUID/uniqueness hardening batch is being re-verified. No live PostgreSQL or Supabase project has been exercised. Live Google/YouTube provider verification, full PostgreSQL compatibility, live Auth/Storage verification, object orphan reconciliation and full end-to-end tests remain unfinished. Do not enable cloud auth or deploy this branch as a multi-user service yet.
+The branch now passes the complete backend regression suite against both SQLite and PostgreSQL 16 in GitHub Actions, plus frontend typecheck and production build. Tenant-aware CRUD, profile/settings, dashboard, private media, account-scoped backup/import/export, per-account integration credentials and frontend email/password sessions are implemented with local-mode compatibility preserved. This is still not a production-ready multi-user release: no live Supabase Auth/Storage or managed PostgreSQL project has been exercised; Google/YouTube OAuth staging, object-orphan reconciliation and complete two-account end-to-end checks remain. Cloud auth is off by default and startup now rejects incomplete or unsafe cloud configuration.
 
 ## Migration phases
 
@@ -122,3 +123,10 @@ The React client now includes Supabase email/password sign-up and sign-in throug
 
 ### Private cloud media storage
 Cloud-account media now uses a private Supabase Storage bucket via backend-only service-role credentials. Objects are namespaced by the verified Auth user UUID, metadata is owner-scoped, and file download is proxied through the API after ownership validation. Local-mode files remain on disk. Required backend environment: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` (private bucket; default name `planner-media`). The frontend receives only the Supabase anon key, never the service-role key. The implementation is not live-verified until a Supabase project and private bucket are provisioned.
+
+
+### PostgreSQL CI and cloud startup validation
+- [x] Add PostgreSQL 16 as a CI service and run the complete backend regression suite against it.
+- [x] Keep the existing SQLite regression lane and frontend production build in the same workflow.
+- [x] Validate cloud startup prerequisites before accepting cloud-account mode; do not combine Supabase bearer auth with legacy HTTP Basic password mode.
+- [ ] Verify the same migration and regression workflow against a real managed Supabase PostgreSQL staging project.
