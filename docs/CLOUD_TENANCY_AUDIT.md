@@ -1,6 +1,6 @@
 # Cloud tenancy audit
 
-Status: account ownership is implemented across generic CRUD, core/media, dashboard and cloud backup routes. Migration 7 replaces the remaining global daily-note, reflection, coding-profile and budget uniqueness rules with owner-scoped constraints while preserving local-mode uniqueness through partial indexes. Cloud account mode remains disabled pending live provider/PostgreSQL verification and integration isolation.
+Status: account ownership is implemented across generic CRUD, core/media, dashboard and cloud backup routes. Migration 7 replaces the remaining global daily-note, reflection, coding-profile and budget uniqueness rules with owner-scoped constraints while preserving local-mode uniqueness through partial indexes. Cloud account mode remains disabled pending live provider/PostgreSQL verification and full end-to-end coverage.
 
 ## Non-negotiable isolation rule
 
@@ -41,7 +41,7 @@ Every user-owned row must be scoped by the immutable Supabase Auth `sub` claim o
 | memories / Memory | Per-account | — |
 | photos / Photo | Per-account | Must validate linked media ownership |
 | calendar_events / CalendarEvent | Per-account | External calendar IDs/tokens require account scoping |
-| youtube_channels / YouTubeChannel | Per-account | OAuth tokens/credentials must never be shared |
+| youtube_channels / YouTubeChannel | Per-account | OAuth tokens encrypted per owner; channel and video sync owner-scoped |
 | youtube_videos / YouTubeVideo | Per-account | Must validate channel ownership |
 
 ## API surface that must be migrated together
@@ -82,8 +82,8 @@ Codeforces and LeetCode sync query and create profiles, problems and contests wi
 - Do not set `LP_CLOUD_AUTH_ENABLED=true` or deploy this branch as a multi-user service yet.
 
 
-### Legacy global services: explicit cloud-mode guard
-Google Calendar and YouTube OAuth/analytics/channel sync routes remain guarded because their current service layer uses global settings/tokens or unscoped direct queries. Codeforces and LeetCode public sync routes are enabled in cloud mode with account-scoped profile, problem and contest queries. Backup/export/import and safety snapshots have moved to account-aware handlers. Local mode remains unchanged.
+### Integration isolation and remaining verification
+Google Calendar and YouTube OAuth/analytics/channel sync routes now use per-account encrypted credentials, short-lived owner-resolved callback state and owner-scoped event/channel queries. Codeforces and LeetCode public sync routes also use account-scoped profile, problem and contest records. Live provider OAuth, refresh, callback and analytics verification remains pending. Local mode remains unchanged.
 
 
 ### Frontend email/password session foundation
