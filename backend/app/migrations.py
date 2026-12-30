@@ -167,6 +167,18 @@ def _m006_cloud_safety_backups(target: Engine) -> None:
     Base.metadata.create_all(bind=target, tables=[models.CloudSafetyBackup.__table__])
 
 
+def _m008_exercise_tenant_owner(target: Engine) -> None:
+    """Add nullable ownership to custom exercises; seeded catalogue rows stay shared."""
+    inspector = inspect(target)
+    if not inspector.has_table("exercises"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("exercises")}
+    with target.begin() as conn:
+        if "owner_id" not in columns:
+            conn.execute(text("ALTER TABLE exercises ADD COLUMN owner_id VARCHAR(36)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_exercises_owner_id ON exercises (owner_id)"))
+
+
 def _m007_owner_scoped_uniqueness(target: Engine) -> None:
     """Replace global per-workspace uniqueness with tenant + local partial uniqueness."""
     definitions = {
@@ -228,6 +240,7 @@ MIGRATIONS: list[tuple[int, str, Callable[[Engine], None]]] = [
     (5, "cloud_profile_settings", _m005_cloud_profile_settings),
     (6, "cloud_safety_backups", _m006_cloud_safety_backups),
     (7, "owner_scoped_uniqueness", _m007_owner_scoped_uniqueness),
+    (8, "exercise_tenant_owner", _m008_exercise_tenant_owner),
 ]
 
 
