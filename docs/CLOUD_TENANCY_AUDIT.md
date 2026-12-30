@@ -50,10 +50,10 @@ Every user-owned row must be scoped by the immutable Supabase Auth `sub` claim o
 `backend/app/crud.py` builds list, get, create, patch and delete handlers for 29 resource models. It currently performs unscoped `db.query(model)` and `db.get(model, item_id)`, and accepts schema data directly into ORM objects. The tenancy-aware factory now injects the verified account ID server-side, filters list/get/update/delete by owner, and validates referenced tenant-owned parents before create/update. Owner IDs are not client-writable through the schemas. The shared exercise catalogue is read-only and filtered to non-custom entries in tenant mode. Remaining work: owner-scoped uniqueness constraints, comprehensive relationship tests, and special handling for custom exercises.
 
 ### Core routes
-`/profile`, `/settings`, `/media`, media file access/deletion, and `/workspace` currently use global profile/settings/media assumptions. These need owner-scoped queries and a per-account profile key. Media access must authorize the metadata row before reading the object.
+Cloud `/profile` and `/settings` now use separate owner-keyed tables (`cloud_profiles`, `cloud_app_settings`) so the local singleton profile and key-only settings table remain unchanged. Cloud media list/upload/file/delete and workspace counts are owner-scoped; uploads stamp the verified owner server-side. Media bytes are still stored on the API filesystem, not private object storage, and relationship/backup coverage remains in progress. Media access must authorize the metadata row before reading the object.
 
 ### Dashboard
-`/dashboard` aggregates across many resource tables. Every query and count must be scoped; a single missed aggregate can leak another account's activity.
+The dashboard now receives the verified tenant dependency and applies owner filters to each resource query, including task, goal, academic, coding, finance, fitness, focus, project, calendar, photo, memory and competition datasets. Two-account tests verify dashboard profile/task isolation. More aggregate-specific assertions are still needed.
 
 ### Backup & Recovery
 Export, preview, import, browser import, safety-backup listing and safety-backup download all need account boundaries. Cloud exports must include only the authenticated account. Import must stamp ownership from the session, reject ownership fields in uploaded data, validate all relationships within the importing account, and preserve pre-replace safety snapshots. Local ZIP portability remains supported.
@@ -73,9 +73,9 @@ Google Calendar and YouTube are optional product integrations, not account login
 ## Explicitly not complete
 
 - Migration 4 adds nullable `owner_id` columns and indexes to 30 user-owned tables; existing local rows remain `NULL` and local behavior is unchanged. The shared `exercises` catalogue is deliberately excluded.
-- `Profile` and `AppSetting` are not yet tenant-keyed because their singleton/key-only primary-key assumptions require a dedicated schema migration.
+- Legacy `Profile` and `AppSetting` remain local-only. Cloud accounts use new `CloudProfile` and `CloudAppSetting` tables created by migration 5; this avoids rewriting the local singleton/key-only tables.
 - Generic CRUD routes now use a verified tenant dependency when cloud auth is enabled; local mode continues to query ownerless (`NULL`) rows.
-- Cross-account list/read/update/delete coverage has been added for generic task CRUD. This does not cover direct core, dashboard, backup, or integration routes.
+- Cross-account tests now cover generic task CRUD plus core profile/settings/media and dashboard/workspace isolation. Backup and integration routes are not yet tenant-isolated.
 - PostgreSQL compatibility has not been proven for all model types, migrations or queries.
 - No cloud object storage is configured.
 - No email/password UI or session refresh exists.
