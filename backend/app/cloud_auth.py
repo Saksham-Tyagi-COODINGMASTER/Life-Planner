@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated, Any
+from uuid import UUID
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -68,8 +69,12 @@ def verify_access_token(token: str) -> CloudUser:
     subject = claims.get("sub")
     if not isinstance(subject, str) or not subject.strip():
         raise HTTPException(status_code=401, detail="Sign-in session has no account ID.")
+    try:
+        account_id = str(UUID(subject))
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail="Sign-in session has an invalid account ID.") from exc
     email = claims.get("email")
-    return CloudUser(id=subject, email=email if isinstance(email, str) else None)
+    return CloudUser(id=account_id, email=email if isinstance(email, str) else None)
 
 
 def get_tenant_owner(
