@@ -84,3 +84,7 @@ Google Calendar and YouTube are optional product integrations, not account login
 
 ### Legacy global services: explicit cloud-mode guard
 Backup export/preview/import, browser import, and local safety-backup listing/download still rely on workspace-global assumptions. Rather than expose or overwrite another account's records, the entire backup router now returns HTTP 503 whenever cloud auth is enabled. Google Calendar, YouTube OAuth/analytics/channel sync, and coding-platform sync routes are similarly guarded because their current service layer uses global settings/tokens or unscoped direct queries. Local mode remains unchanged. These are temporary safety gates, not completed cloud implementations.
+
+
+### Frontend email/password session foundation
+The React client now includes Supabase email/password sign-up and sign-in through the Supabase Auth REST endpoints (no Google account login), refresh-token handling, authenticated API bearer headers, protected planner/onboarding routes, a sign-out control, and a cloud-aware landing page. Setting `VITE_API_BASE_URL` automatically requires cloud sign-in; configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as Vercel environment variables. This is client wiring only: it has not been validated against a live Supabase project, and cloud auth must remain disabled until all remaining backend ownership and private-media requirements are complete.
