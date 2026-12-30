@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..config import settings
+from ..integration_secrets import IntegrationSecretError, cloud_secret_storage_ready, decrypt_cloud_tokens, encrypt_cloud_tokens
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -65,10 +66,19 @@ def _save_setting(db: Session, key: str, value: Any | None, owner_id: str | None
 
 def _tokens(db: Session, owner_id: str | None = None) -> dict[str, Any] | None:
     row = _setting(db, TOKEN_KEY, owner_id)
-    return row.value if row is not None and isinstance(row.value, dict) else None
+    if row is None:
+        return None
+    if owner_id:
+        return decrypt_cloud_tokens(row.value)
+    return row.value if isinstance(row.value, dict) else None
 
 
 def _save_tokens(db: Session, value: dict[str, Any] | None, owner_id: str | None = None) -> None:
+    if owner_id and value is not None:
+        try:
+            value = encrypt_cloud_tokens(value)
+        except IntegrationSecretError as exc:
+            raise YouTubeOAuthError(str(exc), 503) from exc
     _save_setting(db, TOKEN_KEY, value, owner_id)
 
 
@@ -80,13 +90,20 @@ def status(db: Session, owner_id: str | None = None) -> dict[str, Any]:
         "connected": connected,
         "email": tokens.get("email") if tokens else None,
         "scope": tokens.get("scope") if tokens else None,
-        "setup_hint": None if is_configured() else "Configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.",
+        "setup_hint": (
+            "Set LP_INTEGRATION_ENCRYPTION_KEY on the API host to secure account OAuth tokens."
+            if owner_id and not cloud_secret_storage_ready()
+            else None if is_configured()
+            else "Configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET."
+        ),
     }
 
 
 def authorize_url(db: Session, owner_id: str | None = None) -> str:
     if not is_configured():
         raise YouTubeOAuthError("YouTube OAuth is not configured. Check Google client credentials.")
+    if owner_id and not cloud_secret_storage_ready():
+        raise YouTubeOAuthError("Set LP_INTEGRATION_ENCRYPTION_KEY on the API host before connecting YouTube.", 503)
     state = secrets.token_urlsafe(32)
     _save_setting(db, STATE_KEY, state, owner_id)
     db.commit()
