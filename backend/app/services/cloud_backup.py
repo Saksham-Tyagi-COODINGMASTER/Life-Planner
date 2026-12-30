@@ -176,16 +176,12 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
             if setting.key not in PRIVATE_CLOUD_SETTING_KEYS:
                 db.delete(setting)
         for spec in reversed(TABLE_SPECS):
-            if spec.name == "exercises":
-                continue
             model = _model(spec, owner_id)
             if hasattr(model, "owner_id"):
                 db.execute(delete(model).where(model.owner_id == owner_id))
         db.flush()
 
         for spec in TABLE_SPECS:
-            if spec.name == "exercises":
-                continue  # Shared catalogue is never changed by an account import.
             model = _model(spec, owner_id)
             deferred_tasks: list[tuple[Any, int]] = []
             for raw_data in parsed.data[spec.name]:
@@ -194,6 +190,10 @@ def _apply_replace(db: Session, parsed, owner_id: str) -> dict[str, Any]:
                 row.pop("owner_id", None)
                 if spec.name == "app_settings" and row.get("key") in PRIVATE_CLOUD_SETTING_KEYS:
                     continue
+                if spec.name == "exercises" and not row.get("is_custom"):
+                    continue  # The shared seeded catalogue is never imported.
+                if spec.name == "exercises":
+                    row["is_custom"] = True
                 if spec.name == "media":
                     filename = _upload_media(owner_id, row, parsed.files[old_id])
                     uploaded.append(filename)
@@ -256,12 +256,10 @@ def _apply_merge(db: Session, parsed, owner_id: str) -> dict[str, Any]:
 
     try:
         for spec in TABLE_SPECS:
-            if spec.name == "exercises":
-                if parsed.data[spec.name]:
-                    skipped[spec.name] = len(parsed.data[spec.name])
-                continue
             model = _model(spec, owner_id)
             rows = parsed.data[spec.name]
+            if spec.name == "exercises":
+                rows = [row for row in rows if row.get("is_custom")]
             if not rows:
                 continue
             deferred_tasks: list[tuple[Any, int]] = []
@@ -272,6 +270,11 @@ def _apply_merge(db: Session, parsed, owner_id: str) -> dict[str, Any]:
                 if spec.name == "app_settings" and row.get("key") in PRIVATE_CLOUD_SETTING_KEYS:
                     bump(skipped, spec.name)
                     continue
+                if spec.name == "exercises":
+                    if not row.get("is_custom"):
+                        bump(skipped, spec.name)
+                        continue
+                    row["is_custom"] = True
 
                 if spec.name == "profile":
                     existing = db.scalar(select(model).where(model.owner_id == owner_id))
