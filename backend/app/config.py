@@ -84,6 +84,7 @@ class Settings:
         # after verifying the caller and checking the media row owner_id.
         self.supabase_service_role_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
         self.supabase_storage_bucket = os.environ.get("SUPABASE_STORAGE_BUCKET", "planner-media").strip()
+        self.integration_encryption_key = os.environ.get("LP_INTEGRATION_ENCRYPTION_KEY", "").strip()
 
         self.google_client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
         self.google_client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
