@@ -37,7 +37,10 @@ def clear_workspace() -> None:
         db.execute(delete(models.CloudSafetyBackup))
         for spec in reversed(TABLE_SPECS):
             if spec.name == "exercises":
-                continue  # the seeded exercise library stays available
+                # Preserve the shared seeded catalogue, but remove private/local
+                # custom rows so they cannot leak between regression tests.
+                db.execute(delete(models.Exercise).where(models.Exercise.is_custom.is_(True)))
+                continue
             db.execute(delete(spec.model))
         db.commit()
     finally:
