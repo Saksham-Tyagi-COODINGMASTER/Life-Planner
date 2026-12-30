@@ -118,10 +118,6 @@ export default function Landing() {
                   tabIndex={chosen ? -1 : 0} aria-label={`${c.name}: details`} className={open === a + n ? "invisible" : ""}>
                   <Cover c={c} i={a + n} />
                 </button>
-                <span className="lp-slot-actions">
-                  {(returning || required) && <Link to={target(c.id)} tabIndex={chosen ? -1 : 0}>{returning ? "Open" : "Get started"}</Link>}
-                  <button type="button" onClick={() => show(a + n)} tabIndex={-1}>Details</button>
-                </span>
               </div>
             ))}
           </div>
