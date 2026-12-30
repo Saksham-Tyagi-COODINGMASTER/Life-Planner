@@ -343,6 +343,7 @@ class SavingsGoal(Base):
 
 class Exercise(Base):
     __tablename__ = "exercises"
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
     muscle_group: Mapped[str] = mapped_column(String(60), nullable=False)
