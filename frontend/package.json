@@ -24,7 +24,8 @@
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.1",
     "recharts": "^2.15.0",
-    "maplibre-gl": "^6.0.0"
+    "maplibre-gl": "^6.0.0",
+    "@yogesharc/thinking-orbs": "^0.1.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
