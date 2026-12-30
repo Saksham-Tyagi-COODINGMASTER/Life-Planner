@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import {
   clearSession,
+  consumeAuthRedirect,
   cloudAuthConfigured,
   cloudAuthRequired,
   currentSession,
