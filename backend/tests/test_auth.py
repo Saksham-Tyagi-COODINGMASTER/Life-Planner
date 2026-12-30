@@ -43,8 +43,9 @@ def _configure_valid_cloud_auth(monkeypatch):
     from cryptography.fernet import Fernet
 
     monkeypatch.setattr(settings, "cloud_auth_enabled", True)
-    monkeypatch.setattr(settings, "_database_url", "postgresql+psycopg://planner:secret@db.example.test:5432/planner")
+    monkeypatch.setattr(settings, "_database_url", "postgresql+psycopg://planner:secret@db.example.test:5432/planner?sslmode=require")
     monkeypatch.setattr(settings, "supabase_url", "https://project.example.supabase.co")
+    monkeypatch.setattr(settings, "public_url", "https://api.example.test")
     monkeypatch.setattr(settings, "supabase_jwt_issuer", "https://project.example.supabase.co/auth/v1")
     monkeypatch.setattr(settings, "supabase_service_role_key", "server-only-service-role-key")
     monkeypatch.setattr(settings, "supabase_storage_bucket", "planner-media")
