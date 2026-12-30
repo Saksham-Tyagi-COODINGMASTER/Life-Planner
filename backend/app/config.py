@@ -130,3 +130,6 @@ class Settings:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.media_dir.mkdir(parents=True, exist_ok=True)
         self.safety_backup_dir.mkdir(parents=True, exist_ok=True)
+
+
+settings = Settings()
